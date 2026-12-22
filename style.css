@@ -1,0 +1,1051 @@
+/* ==========================================================================
+   Memory Card Flip — Minimalist Dark UI & Realistic 3D Flip Physics
+   Desktop / Tablet: 5x4 grid | Mobile Portrait: 4x5 grid (zero scroll)
+   ========================================================================== */
+
+:root {
+  --bg-deep: #0b1320;
+  --bg-mid: #101b2c;
+  --bg-glow-teal: rgba(0, 128, 142, 0.24);
+  --bg-glow-navy: rgba(24, 52, 92, 0.34);
+
+  --teal-base: #005f69;
+  --teal-mid: #0a727d;
+  --teal-bright: #2fa1ac;
+  --teal-line: rgba(126, 224, 232, 0.32);
+
+  --accent-orange: #f37021;
+  --accent-gold: #fbbf24;
+
+  --match-green: #22c55e;
+  --match-glow: rgba(34, 197, 94, 0.56);
+  --mismatch-red: #ef4444;
+  --mismatch-glow: rgba(239, 68, 68, 0.52);
+
+  --hud-bg: rgba(18, 30, 48, 0.72);
+  --hud-border: rgba(148, 189, 208, 0.16);
+  --text-primary: #eef6fa;
+  --text-muted: #93aebd;
+
+  --card-radius: 16px;
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(ellipse 65% 55% at 88% 8%, var(--bg-glow-teal) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 60% at 14% 92%, var(--bg-glow-navy) 0%, transparent 70%),
+    linear-gradient(160deg, #101c2d 0%, #0b1320 55%, #09101b 100%);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ==========================================================================
+   Main App Container — Strictly fits 100dvh with zero scroll
+   ========================================================================== */
+.app-shell {
+  width: 100%;
+  max-width: 960px;
+  height: 100%;
+  height: 100dvh;
+  margin: 0 auto;
+  padding: clamp(10px, 1.8vh, 18px) clamp(12px, 2vw, 24px);
+  padding-top: max(clamp(10px, 1.8vh, 18px), env(safe-area-inset-top));
+  padding-bottom: max(clamp(10px, 1.8vh, 18px), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.6vh, 16px);
+}
+
+/* ==========================================================================
+   Minimalist Slim HUD Bar (Single glass strip + thin progress/score sub-strip)
+   ========================================================================== */
+.hud-header {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hud-bar-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hud-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.hud-metrics {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.6vw, 16px);
+  min-width: 0;
+}
+
+.hud-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(0.78rem, 1.4vw, 0.92rem);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.metric-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.metric-icon--gold {
+  color: var(--accent-gold);
+}
+
+.metric-value {
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-value--mono {
+  letter-spacing: 0.02em;
+}
+
+.metric-unit,
+.metric-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.record-dot {
+  margin: 0 3px;
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.hud-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(148, 189, 208, 0.22);
+  flex-shrink: 0;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 189, 208, 0.26);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.15s ease, color 0.16s ease;
+}
+
+.action-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.action-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(126, 224, 232, 0.48);
+}
+
+.action-btn:active {
+  transform: scale(0.96);
+}
+
+.action-btn:focus-visible {
+  outline: 2px solid var(--teal-bright);
+  outline-offset: 2px;
+}
+
+.action-btn--icon {
+  width: 34px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.action-btn--icon:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: transparent;
+}
+
+.action-btn--icon .icon-sound-off {
+  display: none;
+}
+
+.action-btn--icon.is-muted {
+  color: #647c8a;
+}
+
+.action-btn--icon.is-muted .icon-sound-on {
+  display: none;
+}
+
+.action-btn--icon.is-muted .icon-sound-off {
+  display: block;
+}
+
+/* Whisper-thin Sub-strip: Pairs progress + Score & Combo */
+.hud-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 6px;
+  font-size: 0.78rem;
+}
+
+.subbar-pairs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.subbar-label {
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.subbar-value {
+  color: #ffffff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.subbar-value--score {
+  color: #7ee0e8;
+}
+
+.progress-track {
+  flex: 1 1 80px;
+  max-width: 220px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 189, 208, 0.15);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--teal-bright) 0%, var(--match-green) 100%);
+  box-shadow: 0 0 10px rgba(47, 161, 172, 0.5);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.subbar-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.combo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--accent-orange), #f59e0b);
+  box-shadow: 0 2px 10px rgba(243, 112, 33, 0.42);
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  white-space: nowrap;
+}
+
+.combo-badge.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.score-delta {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--match-green);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.score-delta.is-popping {
+  animation: scoreDeltaPop 0.85s ease-out forwards;
+}
+
+@keyframes scoreDeltaPop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1.06);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.95);
+  }
+}
+
+/* ==========================================================================
+   Board Stage — Exact Container-Query Square Fit (Zero Scroll)
+   ========================================================================== */
+.board-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.game-board {
+  --cols: 5;
+  --rows: 4;
+  --gap: clamp(10px, 1.6vmin, 16px);
+  --card-size: min(
+    calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols)),
+    calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows)),
+    158px
+  );
+
+  width: calc(var(--cols) * var(--card-size) + (var(--cols) - 1) * var(--gap));
+  height: calc(var(--rows) * var(--card-size) + (var(--rows) - 1) * var(--gap));
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--card-size));
+  grid-template-rows: repeat(var(--rows), var(--card-size));
+  gap: var(--gap);
+  align-content: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   Card 3D Flip Architecture (Realistic Mid-Flip Shadow Tilt + Ease-Out Bounce)
+   ========================================================================== */
+.card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  perspective: 1100px;
+  outline: none;
+  border-radius: var(--card-radius);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Realistic Ground Shadow under the card (tilts & spreads at 45°-90° mid-flip) */
+.card-shadow {
+  position: absolute;
+  inset: 4% 5% -4% 5%;
+  border-radius: var(--card-radius);
+  background: rgba(0, 6, 12, 0.45);
+  filter: blur(10px);
+  transform: translateY(4px) scale(0.94);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: transform 0.28s ease, opacity 0.28s ease, filter 0.28s ease;
+}
+
+.card.is-flipping .card-shadow {
+  animation: shadowTilt 0.58s ease-in-out;
+}
+
+@keyframes shadowTilt {
+  0% {
+    transform: translateY(4px) scale(0.94);
+    opacity: 0.72;
+    filter: blur(10px);
+  }
+  45% {
+    transform: translate(12px, 16px) scaleX(0.58) scaleY(1.04) skewY(6deg);
+    opacity: 0.92;
+    filter: blur(16px);
+  }
+  100% {
+    transform: translateY(4px) scale(0.94);
+    opacity: 0.72;
+    filter: blur(10px);
+  }
+}
+
+.card:focus-visible .card-inner {
+  box-shadow: 0 0 0 3px var(--teal-bright);
+}
+
+.card-motion {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  transform-style: preserve-3d;
+}
+
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  transform-style: preserve-3d;
+  /* Ease-out spring bounce landing at 180° */
+  transition: transform 0.58s cubic-bezier(0.22, 1.24, 0.36, 1);
+  will-change: transform;
+}
+
+/* Subtle tactile hover lift on face-down cards */
+.card:not(.is-flipped):not(.is-matched):hover .card-inner {
+  transform: translateY(-3px) rotateY(-5deg);
+}
+
+.card:not(.is-flipped):not(.is-matched):hover .card-back {
+  border-color: rgba(126, 224, 232, 0.62);
+  box-shadow: 0 10px 24px rgba(0, 95, 105, 0.42);
+}
+
+/* Mid-flip lift for authentic 3D depth */
+.card.is-flipping .card-motion {
+  animation: flipLift 0.58s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+@keyframes flipLift {
+  0% {
+    transform: scale(1) translateZ(0);
+  }
+  42% {
+    transform: scale(1.06) translateZ(24px);
+  }
+  100% {
+    transform: scale(1) translateZ(0);
+  }
+}
+
+.card.is-flipped .card-inner,
+.card.is-matched .card-inner {
+  transform: rotateY(180deg);
+}
+
+.card.is-flipped,
+.card.is-matched {
+  cursor: default;
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   1. Card Back (Face Down) — Minimalist Flat #005F69 Geometric Pattern
+   ========================================================================== */
+.card-back {
+  transform: rotateY(0deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #005f69;
+  background-image: linear-gradient(155deg, #076c77 0%, #005f69 52%, #004e57 100%);
+  border: 2px solid rgba(94, 198, 208, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 0 rgba(0, 32, 36, 0.32),
+    0 6px 14px rgba(0, 0, 0, 0.30);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-back-motif {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Dynamic glossy light sweep during 3D turn */
+.card-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.26) 48%,
+    transparent 76%
+  );
+  opacity: 0;
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.card.is-flipping .card-face::after {
+  animation: flipSheen 0.56s ease-out;
+}
+
+@keyframes flipSheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-95%);
+  }
+  45% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(95%);
+  }
+}
+
+/* ==========================================================================
+   2. Card Front (Logo Side) — Pure White #FFFFFF + 14% Padding + Contain
+   ========================================================================== */
+.card-front {
+  transform: rotateY(180deg);
+  background-color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 8px 20px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14%;
+  transition: border-color 0.24s ease, box-shadow 0.28s ease;
+}
+
+.card-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.card-fallback {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border-radius: 10px;
+  background: #eff7f8;
+  color: #004e57;
+  font-weight: 800;
+  font-size: clamp(0.7rem, 1.5vw, 0.95rem);
+  line-height: 1.2;
+}
+
+.card-front.has-fallback .card-logo {
+  display: none;
+}
+
+.card-front.has-fallback .card-fallback {
+  display: flex;
+}
+
+/* Green Checkmark Badge in top-right corner of Matched Cards */
+.match-check {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: clamp(20px, 22%, 26px);
+  height: clamp(20px, 22%, 26px);
+  border-radius: 999px;
+  background: var(--match-green);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(22, 163, 74, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.3) rotate(-20deg);
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.match-check svg {
+  width: 62%;
+  height: 62%;
+  display: block;
+}
+
+.card.is-matched .match-check {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* ==========================================================================
+   3. Match & Mismatch Visual Feedback Animations
+   ========================================================================== */
+.card.is-matched .card-front {
+  border: 2.5px solid var(--match-green);
+  box-shadow:
+    0 0 0 2px rgba(34, 197, 94, 0.32),
+    0 0 20px var(--match-glow),
+    0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+.card.is-match-pop .card-motion {
+  animation: matchPop 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes matchPop {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.07);
+  }
+  70% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.card.is-mismatch .card-front {
+  border: 2.5px solid var(--mismatch-red);
+  box-shadow:
+    0 0 0 2px rgba(239, 68, 68, 0.32),
+    0 0 18px var(--mismatch-glow),
+    0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+.card.is-mismatch .card-motion {
+  animation: mismatchShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes mismatchShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  16% {
+    transform: translateX(-7px);
+  }
+  34% {
+    transform: translateX(7px);
+  }
+  52% {
+    transform: translateX(-5px);
+  }
+  70% {
+    transform: translateX(5px);
+  }
+  86% {
+    transform: translateX(-2px);
+  }
+}
+
+/* Clean Deal-In Entrance */
+.card.is-dealing {
+  animation: cardDealIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes cardDealIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   4. Confetti Canvas & Victory Modal (Dark Frosted Glass)
+   ========================================================================== */
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 11, 20, 0.72);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.modal-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 410px;
+  padding: 28px 24px 24px;
+  border-radius: 22px;
+  background: linear-gradient(165deg, #16263b 0%, #0f1b2b 100%);
+  border: 1px solid rgba(126, 224, 232, 0.22);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+  text-align: center;
+  transform: translateY(18px) scale(0.95);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-backdrop.is-open .modal-card {
+  transform: translateY(0) scale(1);
+}
+
+.modal-badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 95, 105, 0.42);
+  border: 1px solid rgba(126, 224, 232, 0.28);
+  color: #7ee0e8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.modal-title {
+  margin-top: 10px;
+  font-size: 1.72rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.modal-subtitle {
+  margin-top: 4px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.victory-stars {
+  margin: 16px 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.victory-stars .star {
+  font-size: 2.3rem;
+  line-height: 1;
+  color: rgba(148, 189, 208, 0.22);
+}
+
+.victory-stars .star.is-earned {
+  color: var(--accent-gold);
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.52);
+  animation: starPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.victory-stars .star:nth-child(2).is-earned {
+  animation-delay: 0.12s;
+}
+
+.victory-stars .star:nth-child(3).is-earned {
+  animation-delay: 0.24s;
+}
+
+@keyframes starPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) rotate(-18deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.22) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.record-banner {
+  margin: 0 auto 14px;
+  padding: 7px 14px;
+  border-radius: 11px;
+  background: rgba(243, 112, 33, 0.16);
+  border: 1px solid rgba(243, 112, 33, 0.40);
+  color: #ffab73;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.victory-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  margin-bottom: 20px;
+}
+
+.v-stat {
+  padding: 12px 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 189, 208, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.v-stat-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.v-stat-value {
+  font-size: 1.24rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.v-stat-value--accent {
+  color: #ff9c5c;
+}
+
+.modal-cta {
+  width: 100%;
+  height: 46px;
+  border: none;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #0b7b86 0%, #005f69 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 95, 105, 0.42);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.modal-cta svg {
+  width: 18px;
+  height: 18px;
+}
+
+.modal-cta:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(0, 95, 105, 0.52);
+}
+
+.modal-cta:active {
+  transform: scale(0.98);
+}
+
+.modal-cta:focus-visible {
+  outline: 2.5px solid #7ee0e8;
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   5. Responsive Breakpoints
+   - Desktop & Tablet (> 640px): 5 columns x 4 rows
+   - Mobile Portrait (<= 640px): 4 columns x 5 rows (zero scroll)
+   ========================================================================== */
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 10px 12px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+
+  .hud-header {
+    gap: 6px;
+  }
+
+  .hud-bar-main {
+    padding: 7px 10px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .hud-metrics {
+    gap: 7px;
+  }
+
+  .hud-metric {
+    gap: 4px;
+    font-size: 0.74rem;
+  }
+
+  .metric-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .record-moves-wrap {
+    display: none;
+  }
+
+  .hud-divider {
+    height: 13px;
+  }
+
+  .hud-actions {
+    gap: 4px;
+  }
+
+  .action-btn {
+    height: 29px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+    gap: 4px;
+    border-radius: 8px;
+  }
+
+  .action-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .action-btn--icon {
+    width: 29px;
+    padding: 0;
+  }
+
+  .hud-subbar {
+    padding: 0 4px;
+    font-size: 0.72rem;
+  }
+
+  .combo-badge {
+    padding: 1px 6px;
+    font-size: 0.62rem;
+  }
+
+  /* Auto-switch to 4 columns x 5 rows on Mobile Portrait */
+  .game-board {
+    --cols: 4;
+    --rows: 5;
+    --gap: 9px;
+    --card-size: min(
+      calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols)),
+      calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows)),
+      132px
+    );
+  }
+
+  .match-check {
+    top: -4px;
+    right: -4px;
+  }
+}
+
+@media (max-width: 390px) {
+  .metric-label {
+    display: none;
+  }
+
+  .hud-bar-main {
+    padding: 7px 8px;
+  }
+
+  .game-board {
+    --gap: 8px;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .card-inner {
+    transition-duration: 0.01ms;
+  }
+  .card.is-flipping .card-motion,
+  .card.is-flipping .card-shadow,
+  .card.is-flipping .card-face::after,
+  .card.is-match-pop .card-motion,
+  .card.is-mismatch .card-motion,
+  .card.is-dealing,
+  .victory-stars .star.is-earned {
+    animation: none;
+  }
+}
