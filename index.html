@@ -4,21 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Minigame ETC</title>
-  <meta name="description" content="Minigame ETC — Game lật thẻ 3D tìm 10 cặp logo thương hiệu, chơi mượt trên điện thoại và máy tính.">
+  <meta name="description" content="Minigame ETC — Game lật thẻ 3D tìm 10 cặp logo thương hiệu, hỗ trợ chơi đơn và đối kháng 2 người trực tuyến.">
   <meta name="theme-color" content="#0B1320">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Minigame ETC">
-  <meta property="og:description" content="Thử thách trí nhớ lật thẻ 3D tìm đủ 10 cặp logo thương hiệu!">
+  <meta property="og:description" content="Thử thách trí nhớ lật thẻ 3D tìm đủ 10 cặp logo — Chơi đơn hoặc Tạo phòng đấu 2 người!">
   <meta property="og:image" content="https://nguyenphu1039-jpg.github.io/minigame-etc/assets/logos/ueh.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23005F69'/%3E%3Cpath d='M32 10L54 32L32 54L10 32Z' fill='none' stroke='%237AE0E9' stroke-width='3'/%3E%3Cpath d='M32 20L44 32L32 44L20 32Z' fill='%23F37021'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23FFFFFF'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <!-- PeerJS 1.5.5 stable CDN with automatic unpkg fallback -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js';document.head.appendChild(s);"></script>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header: UEH (Top-Left) • Slim HUD (Center) • ETC (Top-Right) -->
+    <!-- Top Header: UEH (Top-Left) • Center HUD (Solo or PvP) • ETC (Top-Right) -->
     <header class="hud-header" aria-label="Thanh thương hiệu, trạng thái và điều khiển">
       <div class="header-row">
         <div class="brand-corner brand-corner--left">
@@ -32,7 +34,8 @@
           >
         </div>
 
-        <div class="hud-bar">
+        <!-- Solo HUD -->
+        <div id="hud-solo" class="hud-bar hud-bar--solo">
           <div class="hud-metrics">
             <div class="hud-metric" title="Thời gian">
               <span class="metric-emoji" aria-hidden="true">⏱️</span>
@@ -56,6 +59,21 @@
 
           <div class="hud-actions">
             <button
+              id="btn-open-lobby"
+              type="button"
+              class="action-btn action-btn--mode"
+              title="Đổi chế độ / Tạo phòng 2 người"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+              <span>Phòng 2P</span>
+            </button>
+
+            <button
               id="btn-restart"
               type="button"
               class="action-btn action-btn--restart"
@@ -71,7 +89,65 @@
             <button
               id="btn-sound"
               type="button"
-              class="action-btn action-btn--icon"
+              class="action-btn action-btn--icon js-sound-toggle"
+              aria-label="Tắt âm thanh"
+              aria-pressed="false"
+              title="Bật / Tắt âm thanh"
+            >
+              <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Online 2-Player PvP HUD -->
+        <div id="hud-pvp" class="hud-bar hud-bar--pvp" hidden>
+          <div class="pvp-scoreboard">
+            <div id="pvp-card-host" class="pvp-player pvp-player--host">
+              <span class="pvp-dot" aria-hidden="true"></span>
+              <span class="pvp-name" id="pvp-name-host">Người chơi 1</span>
+              <strong class="pvp-score" id="pvp-score-host">0</strong>
+            </div>
+
+            <div id="pvp-clock-box" class="pvp-clock">
+              <strong id="pvp-turn-seconds" class="pvp-seconds">15s</strong>
+              <span id="pvp-turn-label" class="pvp-turn-label">Đang chuẩn bị</span>
+            </div>
+
+            <div id="pvp-card-guest" class="pvp-player pvp-player--guest">
+              <strong class="pvp-score" id="pvp-score-guest">0</strong>
+              <span class="pvp-name" id="pvp-name-guest">Người chơi 2</span>
+              <span class="pvp-dot" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div class="hud-actions pvp-actions">
+            <button
+              id="btn-leave-room"
+              type="button"
+              class="action-btn action-btn--leave"
+              title="Rời phòng về sảnh"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+              <span>Rời phòng</span>
+            </button>
+
+            <button
+              id="btn-sound-pvp"
+              type="button"
+              class="action-btn action-btn--icon js-sound-toggle"
               aria-label="Tắt âm thanh"
               aria-pressed="false"
               title="Bật / Tắt âm thanh"
@@ -102,11 +178,12 @@
         </div>
       </div>
 
-      <!-- Compact Preview Countdown Banner above the grid (never covers cards) -->
+      <!-- Compact Preview Countdown / PvP Status Toast Slot (never overlaps cards) -->
       <div class="preview-slot" aria-live="polite" aria-atomic="true">
         <div id="preview-banner" class="preview-banner" role="status">
-          <span class="preview-text">👀 Ghi nhớ các thẻ: <strong id="preview-seconds">4s</strong></span>
+          <span id="preview-text" class="preview-text">👀 Ghi nhớ các thẻ: <strong id="preview-seconds">4s</strong></span>
         </div>
+        <div id="game-toast" class="game-toast" role="status"></div>
       </div>
     </header>
 
@@ -124,7 +201,139 @@
   <!-- Confetti Canvas -->
   <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
-  <!-- Minimalist Victory Modal -->
+  <!-- Mode Selector & 2-Player Room Lobby Modal -->
+  <div
+    id="lobby-modal"
+    class="modal-backdrop is-open"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="lobby-title"
+    aria-hidden="false"
+  >
+    <div class="modal-card lobby-card">
+      <div class="lobby-brand-strip">
+        <img src="assets/brand/logo-ueh.png" alt="UEH University" class="lobby-logo" draggable="false">
+        <span class="lobby-x" aria-hidden="true">×</span>
+        <img src="assets/brand/logo-etc.png" alt="ETC" class="lobby-logo" draggable="false">
+      </div>
+
+      <!-- View 1: Mode Menu -->
+      <div id="lobby-view-menu" class="lobby-view">
+        <div class="modal-badge">MINIGAME ETC • 10 CẶP LOGO</div>
+        <h2 id="lobby-title" class="modal-title">Chọn chế độ chơi</h2>
+        <p class="modal-subtitle">Thử thách trí nhớ 1 người hoặc tạo phòng đối kháng 2 người trực tuyến.</p>
+
+        <div class="mode-list">
+          <button id="btn-mode-solo" type="button" class="mode-btn mode-btn--solo">
+            <span class="mode-btn-icon" aria-hidden="true">🎯</span>
+            <span class="mode-btn-body">
+              <strong>Chơi đơn</strong>
+              <small>Luyện trí nhớ, phá kỷ lục thời gian cá nhân</small>
+            </span>
+            <span class="mode-btn-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <button id="btn-mode-host" type="button" class="mode-btn mode-btn--host">
+            <span class="mode-btn-icon" aria-hidden="true">🏠</span>
+            <span class="mode-btn-body">
+              <strong>Tạo phòng 2 người</strong>
+              <small>Lấy mã phòng hoặc link mời bạn bè đối kháng</small>
+            </span>
+            <span class="mode-btn-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <button id="btn-mode-join" type="button" class="mode-btn mode-btn--join">
+            <span class="mode-btn-icon" aria-hidden="true">🔗</span>
+            <span class="mode-btn-body">
+              <strong>Vào phòng bằng mã</strong>
+              <small>Nhập mã phòng 5 ký tự để tham gia trận đấu</small>
+            </span>
+            <span class="mode-btn-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- View 2: Create Room (Host) -->
+      <div id="lobby-view-host" class="lobby-view" hidden>
+        <div class="modal-badge">PHÒNG ĐỐI KHÁNG • CHỦ PHÒNG</div>
+        <h2 class="modal-title">Tạo phòng chơi</h2>
+
+        <div class="form-field">
+          <label for="input-host-name">Tên của bạn</label>
+          <input
+            id="input-host-name"
+            type="text"
+            maxlength="16"
+            value="Người chơi 1"
+            placeholder="Nhập tên của bạn"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="room-code-panel">
+          <span class="room-code-label">MÃ PHÒNG CỦA BẠN</span>
+          <div id="host-room-code" class="room-code-value">-----</div>
+          <div class="room-copy-row">
+            <button id="btn-copy-code" type="button" class="copy-btn">📋 Copy mã</button>
+            <button id="btn-copy-link" type="button" class="copy-btn copy-btn--accent">🔗 Copy link mời</button>
+          </div>
+        </div>
+
+        <div id="host-status" class="lobby-status">⏳ Đang khởi tạo phòng...</div>
+        <div id="host-error" class="lobby-error" hidden></div>
+
+        <div class="lobby-footer">
+          <button id="btn-host-back" type="button" class="btn-secondary">← Quay lại</button>
+          <button id="btn-host-start" type="button" class="modal-cta modal-cta--inline" disabled>
+            ▶ Bắt đầu
+          </button>
+        </div>
+      </div>
+
+      <!-- View 3: Join Room (Guest) -->
+      <div id="lobby-view-join" class="lobby-view" hidden>
+        <div class="modal-badge">PHÒNG ĐỐI KHÁNG • KHÁCH</div>
+        <h2 class="modal-title">Vào phòng chơi</h2>
+
+        <div class="form-field">
+          <label for="input-room-code">Mã phòng (5 ký tự)</label>
+          <input
+            id="input-room-code"
+            type="text"
+            maxlength="5"
+            placeholder="VD: K7M9P"
+            class="input-code"
+            autocomplete="off"
+            spellcheck="false"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="input-guest-name">Tên của bạn</label>
+          <input
+            id="input-guest-name"
+            type="text"
+            maxlength="16"
+            value="Người chơi 2"
+            placeholder="Nhập tên của bạn"
+            autocomplete="off"
+          >
+        </div>
+
+        <div id="join-status" class="lobby-status" hidden></div>
+        <div id="join-error" class="lobby-error" hidden></div>
+
+        <div class="lobby-footer">
+          <button id="btn-join-back" type="button" class="btn-secondary">← Quay lại</button>
+          <button id="btn-join-submit" type="button" class="modal-cta modal-cta--inline modal-cta--orange">
+            🚀 Vào phòng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result / Victory Modal (Shared for Solo & PvP) -->
   <div
     id="victory-modal"
     class="modal-backdrop"
@@ -134,21 +343,35 @@
     aria-hidden="true"
   >
     <div class="modal-card">
-      <div class="modal-badge">HOÀN THÀNH</div>
+      <div id="victory-badge" class="modal-badge">HOÀN THÀNH</div>
       <h2 id="victory-title" class="modal-title">Chiến thắng!</h2>
       <p id="victory-subtitle" class="modal-subtitle">Bạn đã ghép đúng đủ 10 cặp logo thương hiệu.</p>
 
+      <!-- Solo Stars -->
       <div id="victory-stars" class="victory-stars" aria-label="Đánh giá sao">
         <span class="star" data-star="1" aria-hidden="true">★</span>
         <span class="star" data-star="2" aria-hidden="true">★</span>
         <span class="star" data-star="3" aria-hidden="true">★</span>
       </div>
 
+      <!-- PvP Final Score Banner -->
+      <div id="victory-pvp-score" class="victory-pvp-score" hidden>
+        <div class="vp-side vp-side--host">
+          <span class="vp-name" id="vp-host-name">Người chơi 1</span>
+          <strong class="vp-num" id="vp-host-score">0</strong>
+        </div>
+        <span class="vp-dash" aria-hidden="true">–</span>
+        <div class="vp-side vp-side--guest">
+          <span class="vp-name" id="vp-guest-name">Người chơi 2</span>
+          <strong class="vp-num" id="vp-guest-score">0</strong>
+        </div>
+      </div>
+
       <div id="victory-record-banner" class="record-banner" hidden>
         🏆 Kỷ lục thời gian mới!
       </div>
 
-      <div class="victory-stats">
+      <div id="victory-solo-stats" class="victory-stats">
         <div class="v-stat">
           <span class="v-stat-label">Thời gian</span>
           <strong class="v-stat-value" id="modal-time">00:00</strong>
@@ -159,12 +382,37 @@
         </div>
       </div>
 
-      <button id="btn-play-again" type="button" class="modal-cta">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-          <path d="M3 3v5h5"></path>
-        </svg>
-        <span>Chơi lại</span>
+      <div class="victory-actions">
+        <button id="btn-play-again" type="button" class="modal-cta">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span id="btn-play-again-label">Chơi lại</span>
+        </button>
+
+        <button id="btn-victory-lobby" type="button" class="btn-secondary btn-secondary--full">
+          Về sảnh chọn chế độ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Opponent Disconnected Modal -->
+  <div
+    id="disconnect-modal"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="disconnect-title"
+    aria-hidden="true"
+  >
+    <div class="modal-card modal-card--compact">
+      <div class="modal-badge modal-badge--warn">NGẮT KẾT NỐI</div>
+      <h2 id="disconnect-title" class="modal-title">Đối thủ đã rời phòng</h2>
+      <p id="disconnect-desc" class="modal-subtitle">Kết nối với người chơi còn lại đã bị ngắt.</p>
+      <button id="btn-disconnect-lobby" type="button" class="modal-cta" style="margin-top: 18px;">
+        Về sảnh chính
       </button>
     </div>
   </div>
