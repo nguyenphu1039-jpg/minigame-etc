@@ -1138,6 +1138,10 @@
   }
 
   function startHostLobby() {
+    clearConfetti();
+    clearAllTimers();
+    hidePreviewBanner();
+    hideGameToast();
     teardownPeer(false);
     showLobbyView('host');
 
@@ -1474,6 +1478,7 @@
     state.gameSessionId += 1;
     clearConfetti();
     clearAllTimers();
+    hidePreviewBanner();
     hideGameToast();
     closeVictoryModal();
     closeDisconnectModal();
@@ -1491,22 +1496,19 @@
     state.firstCard = null;
     state.secondCard = null;
     state.matchedPairs = 0;
-    state.isPreviewing = true;
+    state.isPreviewing = false;
 
     renderSoundButtons();
-    renderPvpHUD();
 
+    // Render all 20 shuffled cards 100% face-down immediately (NO 4s preview in PvP mode)
     const brands = deckIds.map((id) => BRAND_MAP.get(id) || BRANDS[0]);
-    const cards = mountCards(brands);
+    mountCards(brands);
 
-    runPreviewPhase(cards, () => {
-      if (pvp.role === 'host') {
-        hostStartTurn(firstTurn);
-      } else {
-        // Guest waits for Host's authoritative TURN_STATE (arrives immediately after preview wave)
-        renderPvpHUD();
-      }
-    });
+    if (pvp.role === 'host') {
+      hostStartTurn(firstTurn);
+    } else {
+      applyTurnState(firstTurn, TURN_DURATION);
+    }
   }
 
   function hostStartTurn(turnOwner) {
@@ -1886,6 +1888,10 @@
 
   dom.btnModeJoin.addEventListener('click', () => {
     sound.playClick();
+    clearConfetti();
+    clearAllTimers();
+    hidePreviewBanner();
+    hideGameToast();
     teardownPeer(false);
     setJoinLobbyState('', false, '', false);
     showLobbyView('join');
