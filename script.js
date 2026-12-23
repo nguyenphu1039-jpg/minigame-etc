@@ -6,9 +6,11 @@
      ======================================================================== */
   const PREVIEW_DURATION = 4;        // Thời gian xem trước thẻ đầu ván (giây)
   const PREVIEW_STAGGER_MS = 25;     // Độ trễ gợn sóng giữa từng thẻ khi úp xuống (ms)
+  const FLIP_TRANSITION_MS = 600;    // Khớp chuẩn transition: transform 0.6s trong CSS
+  const MISMATCH_LOCK_MS = 800;      // Thời gian chờ + khóa bảng khi mở sai cặp (ms)
 
   /* ========================================================================
-     1. Brand Logo Catalog — Fixed 10 Pairs (20 Cards)
+     1. Fixed 10 Brand Pairs (20 Cards)
      ======================================================================== */
   const BRANDS = [
     { id: 'ueh',         name: 'UEH University', logo: 'assets/logos/ueh.png' },
@@ -24,19 +26,14 @@
   ];
 
   const TOTAL_PAIRS = BRANDS.length; // 10 pairs = 20 cards
-  const MISMATCH_DELAY_MS = 750;
-  const FLIP_DURATION_MS = 580;
-  const BASE_MATCH_SCORE = 100;
-  const COMBO_BONUS_STEP = 50;
 
   const STORAGE_KEYS = {
     BEST_TIME: 'memory_flip_best_time_v1',
-    BEST_MOVES: 'memory_flip_best_moves_v1',
     MUTED: 'memory_flip_sound_muted_v1'
   };
 
   /* ========================================================================
-     2. Web Audio API Synthesizer
+     2. Web Audio API Synthesizer (Flip, Match, Mismatch, Victory)
      ======================================================================== */
   class SoundEngine {
     constructor() {
@@ -117,7 +114,6 @@
     }
 
     playWaveFlip() {
-      // Soft deck-cascade sweep when preview ends (only if audio context is already unlocked)
       if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
       [0, 0.08, 0.16, 0.24].forEach((d, idx) => {
         this.playTone({
@@ -131,14 +127,10 @@
       });
     }
 
-    playMatch(combo = 1) {
-      const boost = Math.min(combo - 1, 5) * 42;
-      this.playTone({ freq: 523.25 + boost, duration: 0.14, type: 'triangle', gain: 0.12, delay: 0 });
-      this.playTone({ freq: 659.25 + boost, duration: 0.16, type: 'triangle', gain: 0.12, delay: 0.08 });
-      this.playTone({ freq: 783.99 + boost, duration: 0.24, type: 'sine', gain: 0.14, delay: 0.16 });
-      if (combo >= 2) {
-        this.playTone({ freq: 1046.5 + boost, duration: 0.26, type: 'sine', gain: 0.10, delay: 0.23 });
-      }
+    playMatch() {
+      this.playTone({ freq: 523.25, duration: 0.13, type: 'triangle', gain: 0.12, delay: 0 });
+      this.playTone({ freq: 659.25, duration: 0.15, type: 'triangle', gain: 0.12, delay: 0.08 });
+      this.playTone({ freq: 783.99, duration: 0.22, type: 'sine', gain: 0.14, delay: 0.16 });
     }
 
     playMismatch() {
@@ -170,7 +162,7 @@
       this.ctx = canvas.getContext('2d');
       this.particles = [];
       this.rafId = null;
-      this.colors = ['#2FA1AC', '#F37021', '#FBBF24', '#22C55E', '#38BDF8', '#EC4899'];
+      this.colors = ['#2FA1AC', '#F37021', '#FBBF24', '#2ECC71', '#38BDF8', '#EC4899'];
     }
 
     resize() {
@@ -185,7 +177,7 @@
       this.resize();
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const count = w < 640 ? 95 : 150;
+      const count = w < 640 ? 95 : 145;
 
       this.particles = Array.from({ length: count }, (_, i) => {
         const fromLeft = i % 2 === 0;
@@ -284,43 +276,37 @@
     return 1;
   }
 
-  function readSavedNumber(key, minValue = 0) {
+  function readBestTime() {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(STORAGE_KEYS.BEST_TIME);
       if (raw === null) return null;
       const num = Number(raw);
-      return Number.isFinite(num) && num >= minValue ? num : null;
+      return Number.isFinite(num) && num >= 0 ? num : null;
     } catch {
       return null;
     }
   }
 
-  function writeSavedNumber(key, value) {
+  function saveBestTime(seconds) {
     try {
-      localStorage.setItem(key, String(value));
+      localStorage.setItem(STORAGE_KEYS.BEST_TIME, String(seconds));
     } catch {
       // Ignore storage restrictions
     }
   }
 
   /* ========================================================================
-     5. Minimalist Flat #005F69 Geometric Card-Back SVG + Match Checkmark SVG
+     5. Geometric Card Back SVG (#005F69) & Match Checkmark SVG
      ======================================================================== */
   const CARD_BACK_MOTIF_SVG = `
     <svg class="card-back-motif" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <!-- Crisp inner rounded frame -->
       <rect x="8" y="8" width="104" height="104" rx="11" stroke="#6BD4DE" stroke-opacity="0.28" stroke-width="1.4"/>
-      <!-- Subtle corner geometric lattice lines -->
       <path d="M8 38L38 8M82 8L112 38M112 82L82 112M38 112L8 82" stroke="#6BD4DE" stroke-opacity="0.16" stroke-width="1.3"/>
       <path d="M8 52L52 8M68 8L112 52M112 68L68 112M52 112L8 68" stroke="#6BD4DE" stroke-opacity="0.12" stroke-width="1.2"/>
-      <!-- Outer diamond -->
       <path d="M60 18L102 60L60 102L18 60L60 18Z" fill="#0B717C" fill-opacity="0.34" stroke="#7AE0E9" stroke-opacity="0.34" stroke-width="1.5"/>
-      <!-- Middle diamond -->
       <path d="M60 31L89 60L60 89L31 60L60 31Z" fill="#004F58" fill-opacity="0.45" stroke="#7AE0E9" stroke-opacity="0.42" stroke-width="1.5"/>
-      <!-- Inner core diamond -->
       <path d="M60 44L76 60L60 76L44 60L60 44Z" fill="#147F8A" fill-opacity="0.58" stroke="#8CE9F1" stroke-opacity="0.50" stroke-width="1.4"/>
-      <!-- Subtle center dot -->
-      <path d="M60 54L66 60L60 66L54 60L60 54Z" fill="#9CEEF5" fill-opacity="0.48"/>
+      <path d="M60 54L66 60L60 66L54 60L60 54Z" fill="#9CEEF5" fill-opacity="0.50"/>
     </svg>
   `;
 
@@ -335,28 +321,19 @@
      ======================================================================== */
   const dom = {
     board: document.getElementById('game-board'),
-    pairs: document.getElementById('hud-pairs'),
-    pairsFill: document.getElementById('pairs-progress-fill'),
-    moves: document.getElementById('hud-moves'),
     timer: document.getElementById('hud-timer'),
-    score: document.getElementById('hud-score'),
-    combo: document.getElementById('hud-combo'),
-    scoreDelta: document.getElementById('score-delta'),
+    moves: document.getElementById('hud-moves'),
+    bestTime: document.getElementById('best-time'),
     previewBanner: document.getElementById('preview-banner'),
     previewSeconds: document.getElementById('preview-seconds'),
-    bestTime: document.getElementById('best-time'),
-    bestMoves: document.getElementById('best-moves'),
     btnSound: document.getElementById('btn-sound'),
     btnRestart: document.getElementById('btn-restart'),
     modal: document.getElementById('victory-modal'),
-    modalTitle: document.getElementById('victory-title'),
     modalSubtitle: document.getElementById('victory-subtitle'),
     modalStars: document.getElementById('victory-stars'),
     modalRecordBanner: document.getElementById('victory-record-banner'),
     modalTime: document.getElementById('modal-time'),
     modalMoves: document.getElementById('modal-moves'),
-    modalScore: document.getElementById('modal-score'),
-    modalCombo: document.getElementById('modal-combo'),
     btnPlayAgain: document.getElementById('btn-play-again'),
     confettiCanvas: document.getElementById('confetti-canvas')
   };
@@ -370,18 +347,14 @@
     secondCard: null,
     isPreviewing: false,
     isBoardLocked: false,
-    hasStarted: false,
     matchedPairs: 0,
     moves: 0,
-    score: 0,
-    combo: 0,
-    maxCombo: 1,
     elapsedSeconds: 0,
     timerIntervalId: null,
     previewIntervalId: null,
     pendingTimers: new Set(),
-    bestTime: readSavedNumber(STORAGE_KEYS.BEST_TIME, 0),
-    bestMoves: readSavedNumber(STORAGE_KEYS.BEST_MOVES, 1)
+    pendingRafs: new Set(),
+    bestTime: readBestTime()
   };
 
   function scheduleTimeout(fn, delay) {
@@ -392,6 +365,17 @@
       fn();
     }, delay);
     state.pendingTimers.add(id);
+    return id;
+  }
+
+  function scheduleRaf(fn) {
+    const session = state.gameSessionId;
+    const id = requestAnimationFrame(() => {
+      state.pendingRafs.delete(id);
+      if (session !== state.gameSessionId) return;
+      fn();
+    });
+    state.pendingRafs.add(id);
     return id;
   }
 
@@ -406,11 +390,23 @@
     }
     state.pendingTimers.forEach((id) => clearTimeout(id));
     state.pendingTimers.clear();
+    state.pendingRafs.forEach((id) => cancelAnimationFrame(id));
+    state.pendingRafs.clear();
+  }
+
+  function setBoardLocked(locked) {
+    state.isBoardLocked = locked;
+    dom.board.classList.toggle('is-locked', locked);
   }
 
   function startTimer() {
     if (state.timerIntervalId !== null) return;
+    const session = state.gameSessionId;
     state.timerIntervalId = window.setInterval(() => {
+      if (session !== state.gameSessionId) {
+        stopTimer();
+        return;
+      }
       state.elapsedSeconds += 1;
       dom.timer.textContent = formatTime(state.elapsedSeconds);
     }, 1000);
@@ -423,15 +419,6 @@
     }
   }
 
-  function triggerFlipPhysics(card) {
-    card.classList.remove('is-flipping');
-    void card.offsetWidth;
-    card.classList.add('is-flipping');
-    scheduleTimeout(() => {
-      card.classList.remove('is-flipping');
-    }, FLIP_DURATION_MS);
-  }
-
   function renderSoundButton() {
     dom.btnSound.classList.toggle('is-muted', sound.muted);
     dom.btnSound.setAttribute('aria-pressed', String(sound.muted));
@@ -439,73 +426,38 @@
     dom.btnSound.title = sound.muted ? 'Âm thanh đang tắt (Bấm để bật)' : 'Bật / Tắt âm thanh';
   }
 
-  function renderBestRecords() {
+  function renderBestRecord() {
     dom.bestTime.textContent = state.bestTime !== null ? formatTime(state.bestTime) : '--:--';
-    dom.bestMoves.textContent = state.bestMoves !== null ? `${state.bestMoves} lượt` : '--';
   }
 
   function renderHUD() {
-    dom.pairs.textContent = `${state.matchedPairs} / ${TOTAL_PAIRS}`;
-    dom.pairsFill.style.width = `${(state.matchedPairs / TOTAL_PAIRS) * 100}%`;
     dom.moves.textContent = String(state.moves);
     dom.timer.textContent = formatTime(state.elapsedSeconds);
-    dom.score.textContent = state.score.toLocaleString('vi-VN');
-
-    if (state.combo >= 2) {
-      dom.combo.textContent = `Combo ×${state.combo}`;
-      dom.combo.classList.add('is-visible');
-    } else {
-      dom.combo.classList.remove('is-visible');
-    }
   }
 
-  function triggerScoreDelta(points) {
-    dom.scoreDelta.textContent = `+${points}`;
-    dom.scoreDelta.classList.remove('is-popping');
-    void dom.scoreDelta.offsetWidth;
-    dom.scoreDelta.classList.add('is-popping');
-  }
-
-  function createCardElement(brand, index, startFaceUp = false) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = startFaceUp ? 'card is-dealing is-flipped' : 'card is-dealing';
-    button.dataset.brand = brand.id;
-    button.dataset.name = brand.name;
-    button.dataset.index = String(index);
-    button.style.animationDelay = `${index * 14}ms`;
-    button.setAttribute('role', 'gridcell');
-    button.setAttribute(
-      'aria-label',
-      startFaceUp ? `Thẻ ${brand.name}, đang xem trước` : `Thẻ số ${index + 1}, đang úp`
-    );
-    button.setAttribute('aria-pressed', String(startFaceUp));
-    if (startFaceUp) {
-      button.setAttribute('aria-disabled', 'true');
-    }
-
-    // Realistic dynamic drop-shadow plane beneath card
-    const shadow = document.createElement('span');
-    shadow.className = 'card-shadow';
-    shadow.setAttribute('aria-hidden', 'true');
-
-    const motion = document.createElement('div');
-    motion.className = 'card-motion';
+  /* Strict 3-layer card HTML: .card[data-logo] > .card-inner > (.card-back + .card-front) */
+  function createCardElement(brand, index) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.logo = brand.id;
+    card.dataset.name = brand.name;
+    card.dataset.index = String(index);
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `Thẻ số ${index + 1}, đang úp`);
+    card.setAttribute('aria-pressed', 'false');
 
     const inner = document.createElement('div');
     inner.className = 'card-inner';
 
-    // Back face (flat minimalist #005F69 geometric pattern)
     const back = document.createElement('div');
-    back.className = 'card-face card-back';
+    back.className = 'card-back';
     back.innerHTML = CARD_BACK_MOTIF_SVG;
 
-    // Front face (pure #FFFFFF + 14% padding + contain)
     const front = document.createElement('div');
-    front.className = 'card-face card-front';
+    front.className = 'card-front';
 
     const img = document.createElement('img');
-    img.className = 'card-logo';
     img.src = brand.logo;
     img.alt = brand.name;
     img.draggable = false;
@@ -520,7 +472,6 @@
       front.classList.add('has-fallback');
     });
 
-    // Emerald checkmark badge shown cleanly at top-right when matched
     const check = document.createElement('span');
     check.className = 'match-check';
     check.setAttribute('aria-hidden', 'true');
@@ -528,40 +479,38 @@
 
     front.appendChild(img);
     front.appendChild(fallback);
+    front.appendChild(check);
     inner.appendChild(back);
     inner.appendChild(front);
-    motion.appendChild(inner);
-    motion.appendChild(check);
-    button.appendChild(shadow);
-    button.appendChild(motion);
+    card.appendChild(inner);
 
-    button.addEventListener('click', () => handleCardClick(button));
-    return button;
+    card.addEventListener('click', () => handleCardClick(card));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleCardClick(card);
+      }
+    });
+
+    return card;
   }
 
   function buildDeck() {
-    const pairedDeck = [];
+    const paired = [];
     for (const brand of BRANDS) {
-      pairedDeck.push(brand, brand);
+      paired.push(brand, brand);
     }
-    return fisherYatesShuffle(pairedDeck);
+    return fisherYatesShuffle(paired);
   }
 
   function handleCardClick(card) {
-    // Anti-bug guards: strictly block clicks during preview, flip-down wave, or board lock
+    // Strictly block clicks during 4s preview, wave flip-down, or 800ms mismatch lock
     if (state.isPreviewing || state.isBoardLocked) return;
     if (card === state.firstCard) return;
-    if (card.classList.contains('is-flipped') || card.classList.contains('is-matched')) return;
+    if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
 
-    // Start stopwatch strictly on the first card flip
-    if (!state.hasStarted) {
-      state.hasStarted = true;
-      startTimer();
-    }
-
-    // Flip open with 3D lift + shadow tilt
-    card.classList.add('is-flipped');
-    triggerFlipPhysics(card);
+    // Flip card open with smooth 0.6s 3D CSS transition
+    card.classList.add('flipped');
     card.setAttribute('aria-pressed', 'true');
     card.setAttribute('aria-label', `Thẻ ${card.dataset.name}, đang mở`);
     sound.playFlip();
@@ -574,10 +523,10 @@
     // Second card opened — count 1 move & lock board while evaluating
     state.secondCard = card;
     state.moves += 1;
-    state.isBoardLocked = true;
+    setBoardLocked(true);
     renderHUD();
 
-    const isMatch = state.firstCard.dataset.brand === state.secondCard.dataset.brand;
+    const isMatch = state.firstCard.dataset.logo === state.secondCard.dataset.logo;
     if (isMatch) {
       handleMatch();
     } else {
@@ -588,59 +537,40 @@
   function handleMatch() {
     const cardA = state.firstCard;
     const cardB = state.secondCard;
-
     state.matchedPairs += 1;
-    state.combo += 1;
-    if (state.combo > state.maxCombo) {
-      state.maxCombo = state.combo;
-    }
-
-    const earnedPoints = BASE_MATCH_SCORE + (state.combo - 1) * COMBO_BONUS_STEP;
-    state.score += earnedPoints;
-
     state.firstCard = null;
     state.secondCard = null;
 
+    // Wait briefly so the 2nd card finishes its 0.6s 3D flip smoothly before matchPop bounce
     scheduleTimeout(() => {
-      cardA.classList.remove('is-flipping');
-      cardB.classList.remove('is-flipping');
-      cardA.classList.add('is-matched', 'is-match-pop');
-      cardB.classList.add('is-matched', 'is-match-pop');
+      cardA.classList.add('matched');
+      cardB.classList.add('matched');
       cardA.setAttribute('aria-label', `Thẻ ${cardA.dataset.name}, đã ghép đúng`);
       cardB.setAttribute('aria-label', `Thẻ ${cardB.dataset.name}, đã ghép đúng`);
-      sound.playMatch(state.combo);
-      renderHUD();
-      triggerScoreDelta(earnedPoints);
-
-      state.isBoardLocked = false;
+      sound.playMatch();
+      setBoardLocked(false);
 
       if (state.matchedPairs === TOTAL_PAIRS) {
         handleVictory();
       }
-    }, 240);
+    }, 520);
   }
 
   function handleMismatch() {
     const cardA = state.firstCard;
     const cardB = state.secondCard;
-    state.combo = 0;
 
-    // Trigger quick horizontal shake + red edge glow right after 2nd card lands
+    // Wait 400ms so the 2nd card completes its 3D turn before 400ms shake animation
     scheduleTimeout(() => {
-      cardA.classList.remove('is-flipping');
-      cardB.classList.remove('is-flipping');
-      cardA.classList.add('is-mismatch');
-      cardB.classList.add('is-mismatch');
+      cardA.classList.add('shake');
+      cardB.classList.add('shake');
       sound.playMismatch();
-      renderHUD();
-    }, 260);
+    }, 400);
 
-    // Smooth flip back after 750ms while board remains locked throughout
+    // At 800ms: remove .shake and .flipped to smoothly 3D-rotate both cards face-down, then unlock
     scheduleTimeout(() => {
-      cardA.classList.remove('is-flipped', 'is-mismatch');
-      cardB.classList.remove('is-flipped', 'is-mismatch');
-      triggerFlipPhysics(cardA);
-      triggerFlipPhysics(cardB);
+      cardA.classList.remove('shake', 'flipped');
+      cardB.classList.remove('shake', 'flipped');
       cardA.setAttribute('aria-pressed', 'false');
       cardB.setAttribute('aria-pressed', 'false');
       cardA.setAttribute('aria-label', `Thẻ số ${Number(cardA.dataset.index) + 1}, đang úp`);
@@ -648,26 +578,20 @@
 
       state.firstCard = null;
       state.secondCard = null;
-      state.isBoardLocked = false;
-    }, MISMATCH_DELAY_MS);
+      setBoardLocked(false);
+    }, MISMATCH_LOCK_MS);
   }
 
   function handleVictory() {
     stopTimer();
-    state.isBoardLocked = true;
+    setBoardLocked(true);
 
-    const isNewBestTime = state.bestTime === null || state.elapsedSeconds < state.bestTime;
-    const isNewBestMoves = state.bestMoves === null || state.moves < state.bestMoves;
-
-    if (isNewBestTime) {
+    const isNewBest = state.bestTime === null || state.elapsedSeconds < state.bestTime;
+    if (isNewBest) {
       state.bestTime = state.elapsedSeconds;
-      writeSavedNumber(STORAGE_KEYS.BEST_TIME, state.bestTime);
+      saveBestTime(state.bestTime);
+      renderBestRecord();
     }
-    if (isNewBestMoves) {
-      state.bestMoves = state.moves;
-      writeSavedNumber(STORAGE_KEYS.BEST_MOVES, state.bestMoves);
-    }
-    renderBestRecords();
 
     const stars = computeStars(state.moves);
     const starEls = dom.modalStars.querySelectorAll('.star');
@@ -677,35 +601,20 @@
     dom.modalStars.setAttribute('aria-label', `Đạt ${stars} trên 3 sao`);
 
     const subtitles = {
-      3: 'Trí nhớ siêu đỉnh! Bạn hoàn thành với số lượt cực kỳ ấn tượng.',
-      2: 'Rất tuyệt vời! Chỉ cần thêm chút tập trung để đạt 3 sao.',
-      1: 'Chúc mừng bạn đã hoàn thành đủ 10 cặp logo thương hiệu!'
+      3: 'Trí nhớ siêu đỉnh! Hoàn thành với số lượt cực kỳ ấn tượng.',
+      2: 'Rất tuyệt vời! Thử thêm ván nữa để đạt trọn 3 sao nhé.',
+      1: 'Chúc mừng bạn đã ghép đủ 10 cặp logo thương hiệu!'
     };
     dom.modalSubtitle.textContent = subtitles[stars];
-
     dom.modalTime.textContent = formatTime(state.elapsedSeconds);
     dom.modalMoves.textContent = String(state.moves);
-    dom.modalScore.textContent = state.score.toLocaleString('vi-VN');
-    dom.modalCombo.textContent = `×${state.maxCombo}`;
-
-    if (isNewBestTime && isNewBestMoves) {
-      dom.modalRecordBanner.textContent = '🎉 Phá cả 2 kỷ lục Thời gian & Lượt lật!';
-      dom.modalRecordBanner.hidden = false;
-    } else if (isNewBestTime) {
-      dom.modalRecordBanner.textContent = '⚡ Kỷ lục Thời gian nhanh nhất mới!';
-      dom.modalRecordBanner.hidden = false;
-    } else if (isNewBestMoves) {
-      dom.modalRecordBanner.textContent = '🎯 Kỷ lục Số lượt lật ít nhất mới!';
-      dom.modalRecordBanner.hidden = false;
-    } else {
-      dom.modalRecordBanner.hidden = true;
-    }
+    dom.modalRecordBanner.hidden = !isNewBest;
 
     scheduleTimeout(() => {
       openVictoryModal();
       sound.playVictory();
       confetti.launch();
-    }, 360);
+    }, 380);
   }
 
   function openVictoryModal() {
@@ -728,25 +637,35 @@
     dom.previewBanner.classList.remove('is-visible');
   }
 
-  function runPreviewPhase(cards) {
+  function startPreviewPhase(cards) {
     const durationSec = Math.max(0, Math.round(PREVIEW_DURATION));
     if (durationSec <= 0) {
       state.isPreviewing = false;
-      state.isBoardLocked = false;
-      dom.board.classList.remove('is-previewing');
+      setBoardLocked(false);
       hidePreviewBanner();
+      startTimer();
       return;
     }
 
     const session = state.gameSessionId;
     state.isPreviewing = true;
-    state.isBoardLocked = true;
-    dom.board.classList.add('is-previewing');
+    setBoardLocked(true);
+
+    // Flip all 20 cards face-up smoothly via 3D transition after initial paint
+    scheduleRaf(() => {
+      scheduleRaf(() => {
+        cards.forEach((card) => {
+          card.classList.add('flipped');
+          card.setAttribute('aria-pressed', 'true');
+          card.setAttribute('aria-label', `Thẻ ${card.dataset.name}, đang xem trước`);
+        });
+      });
+    });
 
     let remaining = durationSec;
     showPreviewBanner(remaining);
 
-    // Count down cleanly: 4s -> 3s -> 2s -> 1s
+    // Countdown 4s -> 3s -> 2s -> 1s
     state.previewIntervalId = window.setInterval(() => {
       if (session !== state.gameSessionId) {
         clearInterval(state.previewIntervalId);
@@ -762,32 +681,30 @@
       }
     }, 1000);
 
-    // At the end of PREVIEW_DURATION seconds, hide banner & wave-flip all 20 cards face-down
+    // After 4s, cascade-remove .flipped with 25ms stagger so all 20 cards 3D-flip face-down in a wave
     scheduleTimeout(() => {
       if (state.previewIntervalId !== null) {
         clearInterval(state.previewIntervalId);
         state.previewIntervalId = null;
       }
-      hidePreviewBanner();
       sound.playWaveFlip();
 
       cards.forEach((card, index) => {
         scheduleTimeout(() => {
-          card.classList.remove('is-dealing', 'is-flipped');
-          triggerFlipPhysics(card);
+          card.classList.remove('flipped');
           card.setAttribute('aria-pressed', 'false');
-          card.removeAttribute('aria-disabled');
           card.setAttribute('aria-label', `Thẻ số ${index + 1}, đang úp`);
         }, index * PREVIEW_STAGGER_MS);
       });
 
-      // Unlock board strictly AFTER the very last card finishes its 3D flip-down animation
-      const totalWaveFlipMs = (cards.length - 1) * PREVIEW_STAGGER_MS + FLIP_DURATION_MS;
+      // After the last card completes its 0.6s 3D flip-down: hide banner, unlock board & start timer 00:00
+      const totalWaveMs = (cards.length - 1) * PREVIEW_STAGGER_MS + FLIP_TRANSITION_MS;
       scheduleTimeout(() => {
+        hidePreviewBanner();
         state.isPreviewing = false;
-        state.isBoardLocked = false;
-        dom.board.classList.remove('is-previewing');
-      }, totalWaveFlipMs);
+        setBoardLocked(false);
+        startTimer();
+      }, totalWaveMs);
     }, durationSec * 1000);
   }
 
@@ -800,35 +717,26 @@
     state.firstCard = null;
     state.secondCard = null;
     state.isPreviewing = false;
-    state.isBoardLocked = false;
-    state.hasStarted = false;
     state.matchedPairs = 0;
     state.moves = 0;
-    state.score = 0;
-    state.combo = 0;
-    state.maxCombo = 1;
     state.elapsedSeconds = 0;
 
-    dom.scoreDelta.classList.remove('is-popping');
-    dom.scoreDelta.textContent = '';
-
     renderHUD();
-    renderBestRecords();
+    renderBestRecord();
     renderSoundButton();
 
-    const shouldPreview = PREVIEW_DURATION > 0;
     const deck = buildDeck();
     const fragment = document.createDocumentFragment();
     const cards = deck.map((brand, index) => {
-      const el = createCardElement(brand, index, shouldPreview);
-      fragment.appendChild(el);
-      return el;
+      const card = createCardElement(brand, index);
+      fragment.appendChild(card);
+      return card;
     });
 
     dom.board.innerHTML = '';
     dom.board.appendChild(fragment);
 
-    runPreviewPhase(cards);
+    startPreviewPhase(cards);
   }
 
   /* ========================================================================
@@ -861,7 +769,7 @@
     }
   });
 
-  // Preload all 10 logos into memory so every first 3D flip renders instantaneously
+  // Preload all 10 logos into memory so first 3D flip is razor-sharp with zero flash
   BRANDS.forEach((brand) => {
     const preload = new Image();
     preload.src = brand.logo;

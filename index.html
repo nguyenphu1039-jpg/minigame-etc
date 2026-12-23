@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Minigame ETC</title>
-  <meta name="description" content="Minigame ETC — Game lật thẻ tìm 10 cặp logo thương hiệu, chơi mượt trên điện thoại và máy tính.">
+  <meta name="description" content="Minigame ETC — Game lật thẻ 3D tìm 10 cặp logo thương hiệu, chơi mượt trên điện thoại và máy tính.">
   <meta name="theme-color" content="#0B1320">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Minigame ETC">
-  <meta property="og:description" content="Thử thách trí nhớ lật thẻ tìm đủ 10 cặp logo thương hiệu!">
+  <meta property="og:description" content="Thử thách trí nhớ lật thẻ 3D tìm đủ 10 cặp logo thương hiệu!">
   <meta property="og:image" content="https://nguyenphu1039-jpg.github.io/minigame-etc/assets/logos/ueh.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23005F69'/%3E%3Cpath d='M32 10L54 32L32 54L10 32Z' fill='none' stroke='%237AE0E9' stroke-width='3'/%3E%3Cpath d='M32 20L44 32L32 44L20 32Z' fill='%23F37021'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23FFFFFF'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,47 +18,27 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Minimalist Slim HUD Bar -->
+    <!-- Minimalist Single-Row HUD Bar -->
     <header class="hud-header" aria-label="Thanh trạng thái và điều khiển">
-      <div class="hud-bar-main">
+      <div class="hud-bar">
         <div class="hud-metrics">
-          <div class="hud-metric" title="Thời gian chơi">
-            <svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="13" r="8"></circle>
-              <path d="M12 9v4l2.5 1.5"></path>
-              <path d="M9 2h6"></path>
-            </svg>
+          <div class="hud-metric" title="Thời gian">
+            <span class="metric-emoji" aria-hidden="true">⏱️</span>
             <strong class="metric-value metric-value--mono" id="hud-timer">00:00</strong>
           </div>
 
           <span class="hud-divider" aria-hidden="true"></span>
 
           <div class="hud-metric" title="Số lượt lật">
-            <svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17 2l4 4-4 4"></path>
-              <path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
-              <path d="M7 22l-4-4 4-4"></path>
-              <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
-            </svg>
-            <span class="metric-text"><strong class="metric-value" id="hud-moves">0</strong> <span class="metric-unit">lượt</span></span>
+            <span class="metric-emoji" aria-hidden="true">🔄</span>
+            <span class="metric-text"><span class="metric-label">Lượt:</span> <strong class="metric-value" id="hud-moves">0</strong></span>
           </div>
 
           <span class="hud-divider" aria-hidden="true"></span>
 
-          <div class="hud-metric hud-metric--record" id="best-record-wrap" title="Kỷ lục tốt nhất (Thời gian • Lượt lật)">
-            <svg class="metric-icon metric-icon--gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
-              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
-              <path d="M4 22h16"></path>
-              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
-              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
-              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
-            </svg>
-            <span class="metric-text">
-              <span class="metric-label">Kỷ lục:</span>
-              <strong class="metric-value metric-value--mono" id="best-time">--:--</strong>
-              <span class="record-moves-wrap"><span class="record-dot">·</span><strong class="metric-value" id="best-moves">--</strong></span>
-            </span>
+          <div class="hud-metric" title="Kỷ lục thời gian tốt nhất">
+            <span class="metric-emoji" aria-hidden="true">🏆</span>
+            <span class="metric-text"><span class="metric-label">Kỷ lục:</span> <strong class="metric-value metric-value--mono" id="best-time">--:--</strong></span>
           </div>
         </div>
 
@@ -69,7 +49,7 @@
             class="action-btn action-btn--restart"
             title="Chơi lại ván mới"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
               <path d="M3 3v5h5"></path>
             </svg>
@@ -98,34 +78,15 @@
         </div>
       </div>
 
-      <!-- Whisper-thin Sub-strip for Pairs Progress & Score/Combo -->
-      <div class="hud-subbar">
-        <div class="subbar-pairs">
-          <span class="subbar-label">Cặp ghép</span>
-          <strong class="subbar-value" id="hud-pairs">0 / 10</strong>
-          <div class="progress-track" aria-hidden="true">
-            <div class="progress-fill" id="pairs-progress-fill"></div>
-          </div>
-        </div>
-
-        <div class="subbar-score">
-          <span class="combo-badge" id="hud-combo" aria-live="polite"></span>
-          <span class="score-delta" id="score-delta" aria-hidden="true"></span>
-          <span class="subbar-label">Điểm</span>
-          <strong class="subbar-value subbar-value--score" id="hud-score">0</strong>
-        </div>
-      </div>
-
-      <!-- Compact Preview Countdown Banner (above grid, zero card overlap, zero layout shift) -->
+      <!-- Compact Preview Countdown Banner above the grid (never covers cards) -->
       <div class="preview-slot" aria-live="polite" aria-atomic="true">
         <div id="preview-banner" class="preview-banner" role="status">
-          <span class="preview-dot" aria-hidden="true"></span>
-          <span class="preview-text">Ghi nhớ vị trí thẻ... <strong id="preview-seconds">4s</strong></span>
+          <span class="preview-text">👀 Ghi nhớ các thẻ: <strong id="preview-seconds">4s</strong></span>
         </div>
       </div>
     </header>
 
-    <!-- Responsive Square-Fit Game Board Stage -->
+    <!-- Responsive Square-Fit Game Board Stage (PC: 5x4 | Mobile: 4x5) -->
     <main class="board-stage" aria-label="Bảng thẻ bài">
       <div
         id="game-board"
@@ -136,10 +97,10 @@
     </main>
   </div>
 
-  <!-- Confetti Overlay Canvas -->
+  <!-- Confetti Canvas -->
   <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
-  <!-- Victory Modal (Minimalist Dark Glass) -->
+  <!-- Minimalist Victory Modal -->
   <div
     id="victory-modal"
     class="modal-backdrop"
@@ -149,9 +110,9 @@
     aria-hidden="true"
   >
     <div class="modal-card">
-      <div class="modal-badge">HOÀN THÀNH XUẤT SẮC</div>
+      <div class="modal-badge">HOÀN THÀNH</div>
       <h2 id="victory-title" class="modal-title">Chiến thắng!</h2>
-      <p id="victory-subtitle" class="modal-subtitle">Bạn đã ghép thành công toàn bộ 10 cặp logo.</p>
+      <p id="victory-subtitle" class="modal-subtitle">Bạn đã ghép đúng đủ 10 cặp logo thương hiệu.</p>
 
       <div id="victory-stars" class="victory-stars" aria-label="Đánh giá sao">
         <span class="star" data-star="1" aria-hidden="true">★</span>
@@ -160,7 +121,7 @@
       </div>
 
       <div id="victory-record-banner" class="record-banner" hidden>
-        🎉 Kỷ lục mới được thiết lập!
+        🏆 Kỷ lục thời gian mới!
       </div>
 
       <div class="victory-stats">
@@ -169,16 +130,8 @@
           <strong class="v-stat-value" id="modal-time">00:00</strong>
         </div>
         <div class="v-stat">
-          <span class="v-stat-label">Tổng lượt lật</span>
+          <span class="v-stat-label">Số lượt</span>
           <strong class="v-stat-value" id="modal-moves">0</strong>
-        </div>
-        <div class="v-stat">
-          <span class="v-stat-label">Tổng điểm</span>
-          <strong class="v-stat-value v-stat-value--accent" id="modal-score">0</strong>
-        </div>
-        <div class="v-stat">
-          <span class="v-stat-label">Combo cao nhất</span>
-          <strong class="v-stat-value" id="modal-combo">×1</strong>
         </div>
       </div>
 
@@ -187,7 +140,7 @@
           <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
           <path d="M3 3v5h5"></path>
         </svg>
-        <span>Chơi ván mới</span>
+        <span>Chơi lại</span>
       </button>
     </div>
   </div>
