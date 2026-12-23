@@ -33,11 +33,13 @@
   };
 
   /* ========================================================================
-     2. Web Audio API Synthesizer (Flip, Match, Mismatch, Victory)
+     2. Web Audio API Synthesizer (Loud, Clear, Zero-Clipping via Compressor)
      ======================================================================== */
   class SoundEngine {
     constructor() {
       this.ctx = null;
+      this.masterGain = null;
+      this.compressor = null;
       this.muted = this.loadMutedPreference();
     }
 
@@ -61,27 +63,53 @@
       if (this.muted) return null;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
+
       if (!this.ctx) {
         this.ctx = new AudioCtx();
+
+        // Master loudness chain: voices -> masterGain (0.95) -> DynamicsCompressorNode -> destination
+        this.compressor = this.ctx.createDynamicsCompressor();
+        this.compressor.threshold.setValueAtTime(-10, this.ctx.currentTime);
+        this.compressor.knee.setValueAtTime(12, this.ctx.currentTime);
+        this.compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
+        this.compressor.attack.setValueAtTime(0.003, this.ctx.currentTime);
+        this.compressor.release.setValueAtTime(0.12, this.ctx.currentTime);
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(0.95, this.ctx.currentTime);
+
+        this.masterGain.connect(this.compressor);
+        this.compressor.connect(this.ctx.destination);
       }
+
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+
+      if (this.masterGain) {
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.95, this.ctx.currentTime);
+      }
+
       return this.ctx;
     }
 
     toggleMute() {
       this.muted = !this.muted;
       this.saveMutedPreference();
+
+      if (this.ctx && this.masterGain) {
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.95, this.ctx.currentTime);
+      }
+
       if (!this.muted) {
         this.playClick();
       }
       return this.muted;
     }
 
-    playTone({ freq, endFreq, duration, type = 'sine', gain = 0.12, delay = 0 }) {
+    playTone({ freq, endFreq, duration, type = 'sine', gain = 0.6, delay = 0 }) {
       const ctx = this.ensureContext();
-      if (!ctx) return;
+      if (!ctx || !this.masterGain) return;
 
       const start = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
@@ -94,67 +122,73 @@
       }
 
       amp.gain.setValueAtTime(0.0001, start);
-      amp.gain.linearRampToValueAtTime(gain, start + 0.012);
+      amp.gain.linearRampToValueAtTime(gain, start + 0.01);
       amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
       osc.connect(amp);
-      amp.connect(ctx.destination);
+      amp.connect(this.masterGain);
 
       osc.start(start);
-      osc.stop(start + duration + 0.02);
+      osc.stop(start + duration + 0.025);
     }
 
     playClick() {
-      this.playTone({ freq: 620, endFreq: 760, duration: 0.06, type: 'triangle', gain: 0.08 });
+      this.playTone({ freq: 640, endFreq: 820, duration: 0.065, type: 'triangle', gain: 0.48 });
     }
 
     playFlip() {
-      this.playTone({ freq: 340, endFreq: 680, duration: 0.085, type: 'triangle', gain: 0.10 });
-      this.playTone({ freq: 920, endFreq: 520, duration: 0.045, type: 'sine', gain: 0.04, delay: 0.015 });
+      // Crisp, punchy card flip (~0.6 gain)
+      this.playTone({ freq: 360, endFreq: 740, duration: 0.09, type: 'triangle', gain: 0.60 });
+      this.playTone({ freq: 1040, endFreq: 560, duration: 0.05, type: 'sine', gain: 0.30, delay: 0.014 });
     }
 
     playWaveFlip() {
       if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-      [0, 0.08, 0.16, 0.24].forEach((d, idx) => {
+      [0, 0.075, 0.15, 0.225].forEach((d, idx) => {
         this.playTone({
-          freq: 460 - idx * 45,
+          freq: 480 - idx * 45,
           endFreq: 280 - idx * 25,
-          duration: 0.075,
+          duration: 0.08,
           type: 'triangle',
-          gain: 0.055,
+          gain: 0.42,
           delay: d
         });
       });
     }
 
     playMatch() {
-      this.playTone({ freq: 523.25, duration: 0.13, type: 'triangle', gain: 0.12, delay: 0 });
-      this.playTone({ freq: 659.25, duration: 0.15, type: 'triangle', gain: 0.12, delay: 0.08 });
-      this.playTone({ freq: 783.99, duration: 0.22, type: 'sine', gain: 0.14, delay: 0.16 });
+      // Bright, resonant rising major triad (~0.8 gain)
+      this.playTone({ freq: 523.25, duration: 0.15, type: 'triangle', gain: 0.78, delay: 0 });
+      this.playTone({ freq: 659.25, duration: 0.17, type: 'triangle', gain: 0.80, delay: 0.075 });
+      this.playTone({ freq: 783.99, duration: 0.26, type: 'sine', gain: 0.82, delay: 0.15 });
+      this.playTone({ freq: 1046.5, duration: 0.28, type: 'sine', gain: 0.48, delay: 0.21 });
     }
 
     playMismatch() {
-      this.playTone({ freq: 270, endFreq: 215, duration: 0.12, type: 'sawtooth', gain: 0.065, delay: 0 });
-      this.playTone({ freq: 210, endFreq: 165, duration: 0.17, type: 'triangle', gain: 0.095, delay: 0.11 });
+      // Clear, deep double-bop (~0.7 gain)
+      this.playTone({ freq: 265, endFreq: 205, duration: 0.14, type: 'sawtooth', gain: 0.50, delay: 0 });
+      this.playTone({ freq: 200, endFreq: 148, duration: 0.20, type: 'triangle', gain: 0.72, delay: 0.11 });
     }
 
     playVictory() {
+      // Bold, joyful fanfare arpeggio + rich final chord (~0.85 gain)
       const notes = [
-        { freq: 523.25, delay: 0.00, dur: 0.18, gain: 0.12 },
-        { freq: 659.25, delay: 0.10, dur: 0.18, gain: 0.12 },
-        { freq: 783.99, delay: 0.20, dur: 0.18, gain: 0.13 },
-        { freq: 1046.5, delay: 0.32, dur: 0.46, gain: 0.15 },
-        { freq: 783.99, delay: 0.32, dur: 0.44, gain: 0.08 },
-        { freq: 659.25, delay: 0.32, dur: 0.44, gain: 0.07 }
+        { freq: 523.25, delay: 0.00, dur: 0.20, gain: 0.80, type: 'triangle' }, // C5
+        { freq: 659.25, delay: 0.10, dur: 0.20, gain: 0.82, type: 'triangle' }, // E5
+        { freq: 783.99, delay: 0.20, dur: 0.22, gain: 0.85, type: 'triangle' }, // G5
+        { freq: 1046.5, delay: 0.32, dur: 0.58, gain: 0.88, type: 'triangle' }, // C6
+        { freq: 783.99, delay: 0.32, dur: 0.54, gain: 0.56, type: 'sine' },     // G5 harmony
+        { freq: 659.25, delay: 0.32, dur: 0.54, gain: 0.52, type: 'sine' },     // E5 harmony
+        { freq: 523.25, delay: 0.32, dur: 0.54, gain: 0.46, type: 'sine' }      // C5 bass
       ];
       notes.forEach((n) => {
-        this.playTone({ freq: n.freq, duration: n.dur, type: 'triangle', gain: n.gain, delay: n.delay });
+        this.playTone({ freq: n.freq, duration: n.dur, type: n.type, gain: n.gain, delay: n.delay });
       });
     }
   }
 
   /* ========================================================================
-     3. Confetti Particle System
+     3. Confetti Particle System (Guaranteed Clean Stop & Clear)
      ======================================================================== */
   class ConfettiController {
     constructor(canvas) {
@@ -162,6 +196,9 @@
       this.ctx = canvas.getContext('2d');
       this.particles = [];
       this.rafId = null;
+      this.timers = new Set();
+      this.isRunning = false;
+      this.runId = 0;
       this.colors = ['#2FA1AC', '#F37021', '#FBBF24', '#2ECC71', '#38BDF8', '#EC4899'];
     }
 
@@ -173,8 +210,14 @@
     }
 
     launch() {
-      this.stop();
+      this.stopAndClear();
+      this.runId += 1;
+      const activeRunId = this.runId;
+      this.isRunning = true;
+
+      this.canvas.style.display = 'block';
       this.resize();
+
       const w = window.innerWidth;
       const h = window.innerHeight;
       const count = w < 640 ? 95 : 145;
@@ -200,6 +243,10 @@
 
       const startTime = performance.now();
       const tick = (now) => {
+        if (!this.isRunning || activeRunId !== this.runId) {
+          return;
+        }
+
         const elapsed = now - startTime;
         const vw = window.innerWidth;
         const vh = window.innerHeight;
@@ -230,23 +277,38 @@
           }
         }
 
-        if (alive > 0 && elapsed < 5200) {
+        if (alive > 0 && elapsed < 5200 && this.isRunning && activeRunId === this.runId) {
           this.rafId = requestAnimationFrame(tick);
         } else {
-          this.stop();
+          this.stopAndClear();
         }
       };
 
       this.rafId = requestAnimationFrame(tick);
     }
 
-    stop() {
+    stopAndClear() {
+      this.isRunning = false;
+      this.runId += 1;
+
       if (this.rafId !== null) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+
+      this.timers.forEach((id) => clearTimeout(id));
+      this.timers.clear();
+
       this.particles = [];
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+      // Reset transform, clear full raw pixel buffer, release backing bitmap & hide canvas
+      if (this.ctx) {
+        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      }
+      this.canvas.width = 0;
+      this.canvas.height = 0;
+      this.canvas.style.display = 'none';
     }
   }
 
@@ -347,6 +409,7 @@
     secondCard: null,
     isPreviewing: false,
     isBoardLocked: false,
+    hasStarted: false,
     matchedPairs: 0,
     moves: 0,
     elapsedSeconds: 0,
@@ -356,6 +419,12 @@
     pendingRafs: new Set(),
     bestTime: readBestTime()
   };
+
+  /** Completely halt confetti animation, clear canvas pixels, hide overlay & remove stray DOM nodes */
+  function stopAndClearConfetti() {
+    confetti.stopAndClear();
+    document.querySelectorAll('.confetti').forEach((el) => el.remove());
+  }
 
   function scheduleTimeout(fn, delay) {
     const session = state.gameSessionId;
@@ -509,6 +578,12 @@
     if (card === state.firstCard) return;
     if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
 
+    // Start stopwatch strictly when the player flips their very first card
+    if (!state.hasStarted) {
+      state.hasStarted = true;
+      startTimer();
+    }
+
     // Flip card open with smooth 0.6s 3D CSS transition
     card.classList.add('flipped');
     card.setAttribute('aria-pressed', 'true');
@@ -626,6 +701,7 @@
   function closeVictoryModal() {
     dom.modal.classList.remove('is-open');
     dom.modal.setAttribute('aria-hidden', 'true');
+    stopAndClearConfetti();
   }
 
   function showPreviewBanner(seconds) {
@@ -643,7 +719,6 @@
       state.isPreviewing = false;
       setBoardLocked(false);
       hidePreviewBanner();
-      startTimer();
       return;
     }
 
@@ -697,26 +772,27 @@
         }, index * PREVIEW_STAGGER_MS);
       });
 
-      // After the last card completes its 0.6s 3D flip-down: hide banner, unlock board & start timer 00:00
+      // After the last card completes its 0.6s 3D flip-down: hide banner & unlock board
+      // Stopwatch stays at 00:00 until the player clicks their very first card
       const totalWaveMs = (cards.length - 1) * PREVIEW_STAGGER_MS + FLIP_TRANSITION_MS;
       scheduleTimeout(() => {
         hidePreviewBanner();
         state.isPreviewing = false;
         setBoardLocked(false);
-        startTimer();
       }, totalWaveMs);
     }, durationSec * 1000);
   }
 
   function initGame() {
     state.gameSessionId += 1;
+    stopAndClearConfetti();
     clearAllTimers();
-    confetti.stop();
     closeVictoryModal();
 
     state.firstCard = null;
     state.secondCard = null;
     state.isPreviewing = false;
+    state.hasStarted = false;
     state.matchedPairs = 0;
     state.moves = 0;
     state.elapsedSeconds = 0;
@@ -764,7 +840,7 @@
   });
 
   window.addEventListener('resize', () => {
-    if (confetti.rafId !== null) {
+    if (confetti.isRunning) {
       confetti.resize();
     }
   });

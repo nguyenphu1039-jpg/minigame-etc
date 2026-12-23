@@ -493,6 +493,7 @@ body {
    Confetti Canvas & Minimalist Victory Modal
    ========================================================================== */
 .confetti-canvas {
+  display: none;
   position: fixed;
   inset: 0;
   width: 100%;
