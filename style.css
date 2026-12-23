@@ -67,12 +67,12 @@ body {
   height: 100%;
   height: 100dvh;
   margin: 0 auto;
-  padding: clamp(10px, 1.8vh, 18px) clamp(12px, 2vw, 24px);
-  padding-top: max(clamp(10px, 1.8vh, 18px), env(safe-area-inset-top));
-  padding-bottom: max(clamp(10px, 1.8vh, 18px), env(safe-area-inset-bottom));
+  padding: clamp(10px, 1.6vh, 16px) clamp(12px, 2vw, 24px);
+  padding-top: max(clamp(10px, 1.6vh, 16px), env(safe-area-inset-top));
+  padding-bottom: max(clamp(10px, 1.6vh, 16px), env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1.6vh, 16px);
+  gap: clamp(6px, 1.1vh, 10px);
 }
 
 /* ==========================================================================
@@ -85,7 +85,7 @@ body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .hud-bar-main {
@@ -344,6 +344,68 @@ body {
   }
 }
 
+/* Compact Preview Countdown Slot & Pill (sits above grid, never covers cards) */
+.preview-slot {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 95, 105, 0.34);
+  border: 1px solid rgba(126, 224, 232, 0.34);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  color: #dff8fa;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px) scale(0.96);
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.preview-banner.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.preview-banner strong {
+  color: #7ee0e8;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #7ee0e8;
+  box-shadow: 0 0 8px rgba(126, 224, 232, 0.85);
+  animation: previewPulse 1s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes previewPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.75);
+  }
+}
+
 /* ==========================================================================
    Board Stage — Exact Container-Query Square Fit (Zero Scroll)
    ========================================================================== */
@@ -451,12 +513,16 @@ body {
   will-change: transform;
 }
 
-/* Subtle tactile hover lift on face-down cards */
-.card:not(.is-flipped):not(.is-matched):hover .card-inner {
+/* Subtle tactile hover lift on face-down cards (disabled while previewing/flipping down) */
+.game-board.is-previewing .card {
+  cursor: default;
+}
+
+.game-board:not(.is-previewing) .card:not(.is-flipped):not(.is-matched):hover .card-inner {
   transform: translateY(-3px) rotateY(-5deg);
 }
 
-.card:not(.is-flipped):not(.is-matched):hover .card-back {
+.game-board:not(.is-previewing) .card:not(.is-flipped):not(.is-matched):hover .card-back {
   border-color: rgba(126, 224, 232, 0.62);
   box-shadow: 0 10px 24px rgba(0, 95, 105, 0.42);
 }
@@ -932,13 +998,23 @@ body {
    ========================================================================== */
 @media (max-width: 640px) {
   .app-shell {
-    padding: 10px 12px;
-    padding-top: max(10px, env(safe-area-inset-top));
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
-    gap: 10px;
+    padding: 8px 12px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
   }
 
   .hud-header {
+    gap: 5px;
+  }
+
+  .preview-slot {
+    height: 22px;
+  }
+
+  .preview-banner {
+    padding: 2px 10px;
+    font-size: 0.72rem;
     gap: 6px;
   }
 
@@ -1045,6 +1121,7 @@ body {
   .card.is-match-pop .card-motion,
   .card.is-mismatch .card-motion,
   .card.is-dealing,
+  .preview-dot,
   .victory-stars .star.is-earned {
     animation: none;
   }

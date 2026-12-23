@@ -2,6 +2,12 @@
   'use strict';
 
   /* ========================================================================
+     0. Configurable Constants
+     ======================================================================== */
+  const PREVIEW_DURATION = 4;        // Thời gian xem trước thẻ đầu ván (giây)
+  const PREVIEW_STAGGER_MS = 25;     // Độ trễ gợn sóng giữa từng thẻ khi úp xuống (ms)
+
+  /* ========================================================================
      1. Brand Logo Catalog — Fixed 10 Pairs (20 Cards)
      ======================================================================== */
   const BRANDS = [
@@ -108,6 +114,21 @@
     playFlip() {
       this.playTone({ freq: 340, endFreq: 680, duration: 0.085, type: 'triangle', gain: 0.10 });
       this.playTone({ freq: 920, endFreq: 520, duration: 0.045, type: 'sine', gain: 0.04, delay: 0.015 });
+    }
+
+    playWaveFlip() {
+      // Soft deck-cascade sweep when preview ends (only if audio context is already unlocked)
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      [0, 0.08, 0.16, 0.24].forEach((d, idx) => {
+        this.playTone({
+          freq: 460 - idx * 45,
+          endFreq: 280 - idx * 25,
+          duration: 0.075,
+          type: 'triangle',
+          gain: 0.055,
+          delay: d
+        });
+      });
     }
 
     playMatch(combo = 1) {
@@ -321,6 +342,8 @@
     score: document.getElementById('hud-score'),
     combo: document.getElementById('hud-combo'),
     scoreDelta: document.getElementById('score-delta'),
+    previewBanner: document.getElementById('preview-banner'),
+    previewSeconds: document.getElementById('preview-seconds'),
     bestTime: document.getElementById('best-time'),
     bestMoves: document.getElementById('best-moves'),
     btnSound: document.getElementById('btn-sound'),
@@ -342,8 +365,10 @@
   const confetti = new ConfettiController(dom.confettiCanvas);
 
   const state = {
+    gameSessionId: 0,
     firstCard: null,
     secondCard: null,
+    isPreviewing: false,
     isBoardLocked: false,
     hasStarted: false,
     matchedPairs: 0,
@@ -353,14 +378,17 @@
     maxCombo: 1,
     elapsedSeconds: 0,
     timerIntervalId: null,
+    previewIntervalId: null,
     pendingTimers: new Set(),
     bestTime: readSavedNumber(STORAGE_KEYS.BEST_TIME, 0),
     bestMoves: readSavedNumber(STORAGE_KEYS.BEST_MOVES, 1)
   };
 
   function scheduleTimeout(fn, delay) {
+    const session = state.gameSessionId;
     const id = window.setTimeout(() => {
       state.pendingTimers.delete(id);
+      if (session !== state.gameSessionId) return;
       fn();
     }, delay);
     state.pendingTimers.add(id);
@@ -371,6 +399,10 @@
     if (state.timerIntervalId !== null) {
       clearInterval(state.timerIntervalId);
       state.timerIntervalId = null;
+    }
+    if (state.previewIntervalId !== null) {
+      clearInterval(state.previewIntervalId);
+      state.previewIntervalId = null;
     }
     state.pendingTimers.forEach((id) => clearTimeout(id));
     state.pendingTimers.clear();
@@ -434,17 +466,23 @@
     dom.scoreDelta.classList.add('is-popping');
   }
 
-  function createCardElement(brand, index) {
+  function createCardElement(brand, index, startFaceUp = false) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'card is-dealing';
+    button.className = startFaceUp ? 'card is-dealing is-flipped' : 'card is-dealing';
     button.dataset.brand = brand.id;
     button.dataset.name = brand.name;
     button.dataset.index = String(index);
-    button.style.animationDelay = `${index * 16}ms`;
+    button.style.animationDelay = `${index * 14}ms`;
     button.setAttribute('role', 'gridcell');
-    button.setAttribute('aria-label', `Thẻ số ${index + 1}, đang úp`);
-    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute(
+      'aria-label',
+      startFaceUp ? `Thẻ ${brand.name}, đang xem trước` : `Thẻ số ${index + 1}, đang úp`
+    );
+    button.setAttribute('aria-pressed', String(startFaceUp));
+    if (startFaceUp) {
+      button.setAttribute('aria-disabled', 'true');
+    }
 
     // Realistic dynamic drop-shadow plane beneath card
     const shadow = document.createElement('span');
@@ -510,8 +548,8 @@
   }
 
   function handleCardClick(card) {
-    // Anti-bug guards
-    if (state.isBoardLocked) return;
+    // Anti-bug guards: strictly block clicks during preview, flip-down wave, or board lock
+    if (state.isPreviewing || state.isBoardLocked) return;
     if (card === state.firstCard) return;
     if (card.classList.contains('is-flipped') || card.classList.contains('is-matched')) return;
 
@@ -681,13 +719,87 @@
     dom.modal.setAttribute('aria-hidden', 'true');
   }
 
+  function showPreviewBanner(seconds) {
+    dom.previewSeconds.textContent = `${seconds}s`;
+    dom.previewBanner.classList.add('is-visible');
+  }
+
+  function hidePreviewBanner() {
+    dom.previewBanner.classList.remove('is-visible');
+  }
+
+  function runPreviewPhase(cards) {
+    const durationSec = Math.max(0, Math.round(PREVIEW_DURATION));
+    if (durationSec <= 0) {
+      state.isPreviewing = false;
+      state.isBoardLocked = false;
+      dom.board.classList.remove('is-previewing');
+      hidePreviewBanner();
+      return;
+    }
+
+    const session = state.gameSessionId;
+    state.isPreviewing = true;
+    state.isBoardLocked = true;
+    dom.board.classList.add('is-previewing');
+
+    let remaining = durationSec;
+    showPreviewBanner(remaining);
+
+    // Count down cleanly: 4s -> 3s -> 2s -> 1s
+    state.previewIntervalId = window.setInterval(() => {
+      if (session !== state.gameSessionId) {
+        clearInterval(state.previewIntervalId);
+        state.previewIntervalId = null;
+        return;
+      }
+      remaining -= 1;
+      if (remaining >= 1) {
+        showPreviewBanner(remaining);
+      } else {
+        clearInterval(state.previewIntervalId);
+        state.previewIntervalId = null;
+      }
+    }, 1000);
+
+    // At the end of PREVIEW_DURATION seconds, hide banner & wave-flip all 20 cards face-down
+    scheduleTimeout(() => {
+      if (state.previewIntervalId !== null) {
+        clearInterval(state.previewIntervalId);
+        state.previewIntervalId = null;
+      }
+      hidePreviewBanner();
+      sound.playWaveFlip();
+
+      cards.forEach((card, index) => {
+        scheduleTimeout(() => {
+          card.classList.remove('is-dealing', 'is-flipped');
+          triggerFlipPhysics(card);
+          card.setAttribute('aria-pressed', 'false');
+          card.removeAttribute('aria-disabled');
+          card.setAttribute('aria-label', `Thẻ số ${index + 1}, đang úp`);
+        }, index * PREVIEW_STAGGER_MS);
+      });
+
+      // Unlock board strictly AFTER the very last card finishes its 3D flip-down animation
+      const totalWaveFlipMs = (cards.length - 1) * PREVIEW_STAGGER_MS + FLIP_DURATION_MS;
+      scheduleTimeout(() => {
+        state.isPreviewing = false;
+        state.isBoardLocked = false;
+        dom.board.classList.remove('is-previewing');
+      }, totalWaveFlipMs);
+    }, durationSec * 1000);
+  }
+
   function initGame() {
+    state.gameSessionId += 1;
     clearAllTimers();
     confetti.stop();
     closeVictoryModal();
 
     state.firstCard = null;
     state.secondCard = null;
+    state.isPreviewing = false;
     state.isBoardLocked = false;
     state.hasStarted = false;
     state.matchedPairs = 0;
@@ -704,14 +816,19 @@
     renderBestRecords();
     renderSoundButton();
 
+    const shouldPreview = PREVIEW_DURATION > 0;
     const deck = buildDeck();
     const fragment = document.createDocumentFragment();
-    deck.forEach((brand, index) => {
-      fragment.appendChild(createCardElement(brand, index));
+    const cards = deck.map((brand, index) => {
+      const el = createCardElement(brand, index, shouldPreview);
+      fragment.appendChild(el);
+      return el;
     });
 
     dom.board.innerHTML = '';
     dom.board.appendChild(fragment);
+
+    runPreviewPhase(cards);
   }
 
   /* ========================================================================
