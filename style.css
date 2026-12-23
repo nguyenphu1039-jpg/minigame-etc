@@ -55,11 +55,11 @@ body {
    ========================================================================== */
 .app-shell {
   width: 100%;
-  max-width: 960px;
+  max-width: 1440px;
   height: 100%;
   height: 100dvh;
   margin: 0 auto;
-  padding: clamp(10px, 1.6vh, 18px) clamp(12px, 2vw, 24px);
+  padding: clamp(10px, 1.6vh, 18px) clamp(14px, 2.4vw, 32px);
   padding-top: max(clamp(10px, 1.6vh, 18px), env(safe-area-inset-top));
   padding-bottom: max(clamp(10px, 1.6vh, 18px), env(safe-area-inset-bottom));
   display: flex;
@@ -68,24 +68,56 @@ body {
 }
 
 /* ==========================================================================
-   Minimalist Single-Row HUD Bar + Preview Countdown Pill
+   Top Header: UEH (Top-Left) • Minimalist HUD (Center) • ETC (Top-Right)
    ========================================================================== */
 .hud-header {
   flex: 0 0 auto;
   width: 100%;
-  max-width: 860px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
+.header-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-corner {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.brand-corner--left {
+  justify-content: flex-start;
+}
+
+.brand-corner--right {
+  justify-content: flex-end;
+}
+
+.brand-logo {
+  height: clamp(44px, 4.2vw, 56px);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.35));
+}
+
 .hud-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 14px;
+  gap: 14px;
+  padding: 9px 16px;
   border-radius: 14px;
   background: var(--hud-bg);
   backdrop-filter: blur(12px);
@@ -686,23 +718,59 @@ body {
 
 /* ==========================================================================
    Responsive Breakpoints
-   - Desktop / Tablet (> 640px): 5 columns x 4 rows
-   - Mobile Portrait (<= 640px): 4 columns x 5 rows (zero scroll)
+   - Desktop (> 920px): 1 header row [UEH | HUD | ETC] + 5x4 grid
+   - Tablet (641px..920px): Brand logos top row, HUD second row + 5x4 grid
+   - Mobile Portrait (<= 640px): Brand logos top row, HUD second row + 4x5 grid (zero scroll)
    ========================================================================== */
+@media (max-width: 920px) {
+  .header-row {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'ueh etc'
+      'hud hud';
+    gap: 8px 12px;
+  }
+
+  .brand-corner--left {
+    grid-area: ueh;
+  }
+
+  .brand-corner--right {
+    grid-area: etc;
+  }
+
+  .hud-bar {
+    grid-area: hud;
+    width: 100%;
+  }
+
+  .brand-logo {
+    height: 40px;
+  }
+}
+
 @media (max-width: 640px) {
   .app-shell {
     padding: 8px 12px;
     padding-top: max(8px, env(safe-area-inset-top));
     padding-bottom: max(8px, env(safe-area-inset-bottom));
-    gap: 8px;
+    gap: 6px;
   }
 
   .hud-header {
     gap: 6px;
   }
 
+  .header-row {
+    gap: 6px 10px;
+  }
+
+  .brand-logo {
+    height: 32px;
+  }
+
   .hud-bar {
-    padding: 7px 10px;
+    padding: 6px 10px;
     gap: 6px;
     border-radius: 12px;
   }
@@ -725,7 +793,7 @@ body {
   }
 
   .action-btn {
-    height: 30px;
+    height: 29px;
     padding: 0 9px;
     font-size: 0.73rem;
     gap: 4px;
@@ -738,24 +806,24 @@ body {
   }
 
   .action-btn--icon {
-    width: 30px;
+    width: 29px;
     padding: 0;
   }
 
   .preview-slot {
-    height: 26px;
+    height: 24px;
   }
 
   .preview-banner {
-    padding: 4px 12px;
-    font-size: 0.76rem;
+    padding: 3px 12px;
+    font-size: 0.74rem;
   }
 
   /* Auto-switch to 4 columns x 5 rows on Mobile Portrait */
   .game-board {
     --cols: 4;
     --rows: 5;
-    --gap: 9px;
+    --gap: 8px;
     --card-size: min(
       calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols)),
       calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows)),
