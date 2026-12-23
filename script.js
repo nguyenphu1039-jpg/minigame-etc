@@ -819,6 +819,45 @@
     return cards;
   }
 
+  function flipCardFaceUp(card, ariaLabel) {
+    if (!card) return;
+    card.classList.remove('is-turning');
+    card.classList.add('flipped');
+    card.setAttribute('aria-pressed', 'true');
+    if (ariaLabel) {
+      card.setAttribute('aria-label', ariaLabel);
+    }
+  }
+
+  function flipCardFaceDown(card) {
+    if (!card || card.classList.contains('matched')) return;
+    const wasFlipped = card.classList.contains('flipped');
+    card.classList.remove('shake', 'flipped');
+    card.setAttribute('aria-pressed', 'false');
+    card.setAttribute('aria-label', `Thẻ số ${Number(card.dataset.index) + 1}, đang úp`);
+
+    if (wasFlipped) {
+      // Keep .card-front visible strictly for the 0.6s 3D close animation, then hide completely
+      card.classList.add('is-turning');
+      scheduleTimeout(() => {
+        if (!card.classList.contains('flipped') && !card.classList.contains('matched')) {
+          card.classList.remove('is-turning');
+        }
+      }, FLIP_TRANSITION_MS + 40);
+    } else {
+      card.classList.remove('is-turning');
+    }
+  }
+
+  function reconcileUnmatchedFaceDown() {
+    if (state.isPreviewing || state.firstCard !== null) return;
+    state.cards.forEach((card) => {
+      if (!card.classList.contains('matched') && card.classList.contains('flipped')) {
+        flipCardFaceDown(card);
+      }
+    });
+  }
+
   function runPreviewPhase(cards, onComplete) {
     const durationSec = Math.max(0, Math.round(PREVIEW_DURATION));
     if (durationSec <= 0) {
@@ -839,9 +878,7 @@
     scheduleRaf(() => {
       scheduleRaf(() => {
         cards.forEach((card) => {
-          card.classList.add('flipped');
-          card.setAttribute('aria-pressed', 'true');
-          card.setAttribute('aria-label', `Thẻ ${card.dataset.name}, đang xem trước`);
+          flipCardFaceUp(card, `Thẻ ${card.dataset.name}, đang xem trước`);
         });
       });
     });
@@ -873,9 +910,7 @@
 
       cards.forEach((card, index) => {
         scheduleTimeout(() => {
-          card.classList.remove('flipped');
-          card.setAttribute('aria-pressed', 'false');
-          card.setAttribute('aria-label', `Thẻ số ${index + 1}, đang úp`);
+          flipCardFaceDown(card);
         }, index * PREVIEW_STAGGER_MS);
       });
 
@@ -943,9 +978,7 @@
       startSoloTimer();
     }
 
-    card.classList.add('flipped');
-    card.setAttribute('aria-pressed', 'true');
-    card.setAttribute('aria-label', `Thẻ ${card.dataset.name}, đang mở`);
+    flipCardFaceUp(card, `Thẻ ${card.dataset.name}, đang mở`);
     sound.playFlip();
 
     if (!state.firstCard) {
@@ -989,12 +1022,8 @@
       }, 400);
 
       scheduleTimeout(() => {
-        cardA.classList.remove('shake', 'flipped');
-        cardB.classList.remove('shake', 'flipped');
-        cardA.setAttribute('aria-pressed', 'false');
-        cardB.setAttribute('aria-pressed', 'false');
-        cardA.setAttribute('aria-label', `Thẻ số ${Number(cardA.dataset.index) + 1}, đang úp`);
-        cardB.setAttribute('aria-label', `Thẻ số ${Number(cardB.dataset.index) + 1}, đang úp`);
+        flipCardFaceDown(cardA);
+        flipCardFaceDown(cardB);
 
         state.firstCard = null;
         state.secondCard = null;
@@ -1539,6 +1568,7 @@
     pvp.turnActive = true;
     state.isPreviewing = false;
     hidePreviewBanner();
+    reconcileUnmatchedFaceDown();
     setBoardLocked(false);
     renderPvpHUD();
   }
@@ -1557,9 +1587,7 @@
   function applyRemoteCardFlip(index) {
     const card = state.cards[index];
     if (!card || card.classList.contains('flipped') || card.classList.contains('matched')) return;
-    card.classList.add('flipped');
-    card.setAttribute('aria-pressed', 'true');
-    card.setAttribute('aria-label', `Thẻ ${card.dataset.name}, đang mở`);
+    flipCardFaceUp(card, `Thẻ ${card.dataset.name}, đang mở`);
     sound.playFlip();
   }
 
@@ -1695,11 +1723,7 @@
 
   function applyPairMismatchResolve(indices) {
     indices.forEach((idx) => {
-      const card = state.cards[idx];
-      if (!card) return;
-      card.classList.remove('shake', 'flipped');
-      card.setAttribute('aria-pressed', 'false');
-      card.setAttribute('aria-label', `Thẻ số ${idx + 1}, đang úp`);
+      flipCardFaceDown(state.cards[idx]);
     });
   }
 
@@ -1710,12 +1734,7 @@
     dom.pvpClockBox.classList.remove('is-urgent');
 
     if (unflipIndex !== null && unflipIndex !== undefined) {
-      const card = state.cards[unflipIndex];
-      if (card && !card.classList.contains('matched')) {
-        card.classList.remove('flipped', 'shake');
-        card.setAttribute('aria-pressed', 'false');
-        card.setAttribute('aria-label', `Thẻ số ${unflipIndex + 1}, đang úp`);
-      }
+      flipCardFaceDown(state.cards[unflipIndex]);
     }
 
     sound.playTimeout();

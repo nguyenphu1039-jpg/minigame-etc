@@ -543,8 +543,12 @@ body {
 }
 
 /* ==========================================================================
-   STRICT 3-LAYER 3D CARD FLIP ARCHITECTURE
-   .card > .card-inner > (.card-back + .card-front)
+   STRICT 3-LAYER 3D CARD FLIP ARCHITECTURE (Chromium GPU Z-Fight Proof)
+   - No overflow:hidden, border-radius, border, box-shadow, filter, or opacity<1
+     on .card or .card-inner (which carry perspective / preserve-3d).
+   - Separate .card-back and .card-front on distinct Z planes (translateZ(1px)).
+   - Hide .card-front completely once settled face-down so Chromium compositor
+     can never leak an unflipped logo.
    ========================================================================== */
 .card {
   perspective: 1000px;
@@ -552,24 +556,23 @@ body {
   width: 100%;
   cursor: pointer;
   outline: none;
-  border-radius: 16px;
   -webkit-tap-highlight-color: transparent;
 }
 
-.card:focus-visible .card-inner {
+.card:focus-visible .card-back,
+.card:focus-visible .card-front {
   outline: 2.5px solid var(--teal-bright);
   outline-offset: 2px;
 }
 
 .card-inner {
+  position: relative;
   width: 100%;
   height: 100%;
-  position: relative;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.25s ease;
-  border-radius: 16px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  transform: rotateY(0deg);
+  transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   will-change: transform;
 }
 
@@ -577,9 +580,10 @@ body {
   cursor: default;
 }
 
-.game-board:not(.is-locked) .card:not(.flipped):not(.matched):hover .card-inner {
-  transform: translateY(-3px) rotateY(-6deg);
-  box-shadow: 0 12px 22px rgba(0, 95, 105, 0.38);
+/* Hover highlight purely on .card-back (never mutates .card-inner 3D transform) */
+.game-board:not(.is-locked) .card:not(.flipped):not(.matched):hover .card-back {
+  border-color: rgba(126, 224, 232, 0.72);
+  box-shadow: 0 10px 22px rgba(0, 95, 105, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .card-back,
@@ -600,9 +604,11 @@ body {
 .card-back {
   background: #005f69;
   color: white;
-  transform: rotateY(0deg);
+  transform: rotateY(0deg) translateZ(1px);
+  z-index: 2;
   border: 2px solid rgba(94, 198, 208, 0.36);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card-back-motif {
@@ -614,10 +620,19 @@ body {
 
 .card-front {
   background: #ffffff;
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(1px);
+  z-index: 1;
   padding: 14%;
   box-sizing: border-box;
-  border: 2px solid rgba(255, 255, 255, 0.92);
+  border: 2px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+/* Ironclad GPU anti-leak: once a card is settled face-down, hide .card-front completely */
+.card:not(.flipped):not(.matched):not(.is-turning) .card-front {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .card-front img {
@@ -679,25 +694,36 @@ body {
   display: block;
 }
 
-.card.flipped {
-  cursor: default;
-}
-
-.card.flipped .card-inner {
-  transform: rotateY(180deg);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
-}
-
-/* Matched State (Solo Emerald / PvP Host Teal / PvP Guest Orange) */
+.card.flipped,
 .card.matched {
   cursor: default;
 }
 
+.card.flipped .card-inner,
 .card.matched .card-inner {
   transform: rotateY(180deg);
+}
+
+.card.flipped .card-back,
+.card.matched .card-back {
+  z-index: 1;
+}
+
+.card.flipped .card-front,
+.card.matched .card-front {
+  z-index: 2;
+  visibility: visible;
+  opacity: 1;
+}
+
+/* Matched State (Solo Emerald / PvP Host Teal / PvP Guest Orange) */
+.card.matched .card-inner {
   animation: matchPop 0.4s ease-out;
+}
+
+.card.matched .card-front {
+  border: 2.5px solid #2ecc71;
   box-shadow: 0 0 15px rgba(46, 204, 113, 0.6);
-  border: 2px solid #2ecc71;
 }
 
 .card.matched .match-check {
@@ -705,9 +731,9 @@ body {
   transform: scale(1);
 }
 
-.card.matched.matched-host .card-inner {
+.card.matched.matched-host .card-front {
   border: 2.5px solid #00a8b5;
-  box-shadow: 0 0 18px rgba(0, 168, 181, 0.62), inset 0 0 0 1px rgba(0, 95, 105, 0.4);
+  box-shadow: 0 0 18px rgba(0, 168, 181, 0.62), inset 0 0 0 1px rgba(0, 95, 105, 0.35);
 }
 
 .card.matched.matched-host .match-check {
@@ -715,7 +741,7 @@ body {
   box-shadow: 0 2px 10px rgba(0, 95, 105, 0.65);
 }
 
-.card.matched.matched-guest .card-inner {
+.card.matched.matched-guest .card-front {
   border: 2.5px solid #f37021;
   box-shadow: 0 0 18px rgba(243, 112, 33, 0.62);
 }
@@ -739,8 +765,11 @@ body {
 
 .card.shake .card-inner {
   animation: shakeError 0.4s ease-in-out;
+}
+
+.card.shake .card-front {
+  border: 2.5px solid var(--error-red);
   box-shadow: 0 0 15px rgba(239, 68, 68, 0.58);
-  border: 2px solid var(--error-red);
 }
 
 @keyframes shakeError {
